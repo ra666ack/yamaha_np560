@@ -1,0 +1,493 @@
+"""Data update coordinator for the Yamaha NP560."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from collections.abc import Awaitable
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
+
+from .api import (
+    format_frequency,
+    ALARM_TIME_RE,
+    PLAY_INFO_KINDS,
+    NetworkPlayerApiClient,
+    NetworkPlayerApiError,
+    source_kind,
+    source_tag,
+)
+from .artwork import ArtworkResolver, art_query
+from .const import (
+    DOMAIN,
+    MAX_PRESETS,
+    SCAN_INTERVAL_OFF,
+    SCAN_INTERVAL_ON,
+    SCAN_INTERVAL_PLAYING,
+    SLOW_POLL_INTERVAL,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+DEFAULT_VOLUME_MAX = 60
+OPTIMISTIC_HOLD = 6.0  # seconds an optimistic value outranks a stale device read
+TUNER_BANDS = ("FM", "DAB")
+
+
+class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    """Poll the player and expose one flat data dict.
+
+    Data comes from three layers that are merged on every update:
+    * static   - identity / capabilities, read once
+    * slow     - sound, settings and timer, re-read every SLOW_POLL_INTERVAL
+    * basic    - power, mute, volume, input, sleep, read on every poll
+    """
+
+    config_entry: YamahaNP560ConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: YamahaNP560ConfigEntry) -> None:
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=DOMAIN,
+            update_interval=SCAN_INTERVAL_ON,
+        )
+        self.host: str = entry.data[CONF_HOST]
+        self.api_client = NetworkPlayerApiClient(
+            self.host, async_get_clientsession(hass)
+        )
+        self.artwork = ArtworkResolver(async_get_clientsession(hass), self.host)
+        # Optimistic values held until the device confirms them (or HOLD_SECONDS pass),
+        # so a poll that still reads the old value cannot flip the entity back.
+        self._pending: dict[str, tuple[Any, float]] = {}
+        self.auto_clock = False  # set by the 'Auto Clock Update' switch
+        self._last_power: str | None = None
+        self._presets: dict[str, dict[int, str]] = {}
+        self._presets_read: dict[str, float] = {}
+        self._art_pending: set[tuple[str, str]] = set()
+        self._static: dict[str, Any] = {}
+        self._slow: dict[str, Any] = {}
+        # Last data as read from the device, without optimistic values. Every
+        # update is built from this, so the overlay can tell "the device now
+        # reports the value" from "the value only comes from our own overlay".
+        self._raw: dict[str, Any] = {}
+        self._last_slow = float("-inf")
+        # Set by the browser while it walks the device's list menus.
+        self.browser_active = False
+
+    # -------------------------------------------------------------- polling
+
+    async def _async_update_data(self) -> dict[str, Any]:
+        if self.browser_active and self.data:
+            return self.data  # don't interleave polls with list navigation
+        try:
+            if not self._static:
+                self._static = await self.api_client.async_get_static_info()
+            basic = await self.api_client.async_get_basic_status()
+        except NetworkPlayerApiError as err:
+            raise UpdateFailed(f"Error communicating with Yamaha NP560: {err}") from err
+
+        if time.monotonic() - self._last_slow >= SLOW_POLL_INTERVAL:
+            await self._async_fetch_slow(basic.get("power") == "on")
+
+        self._check_power_on(basic)
+        play = await self._async_fetch_play(basic)
+        self._set_interval(basic, play)
+        self._raw = {
+            **self._static,
+            **self._slow,
+            **basic,
+            "play": play,
+            "tuner_presets": self._presets,
+        }
+        return self._overlay(self._raw)
+
+    async def _async_fetch_play(self, basic: dict[str, Any]) -> dict[str, Any]:
+        """Now-playing info; empty when off or the source has none. Never raises."""
+        input_id = basic.get("input")
+        if basic.get("power") != "on" or source_kind(input_id) not in PLAY_INFO_KINDS:
+            return {}
+        try:
+            play = await self.api_client.async_get_play_info(source_tag(str(input_id)))
+        except NetworkPlayerApiError as err:
+            _LOGGER.debug("Play info update failed: %s", err)
+            return {}
+        play["updated_at"] = dt_util.utcnow()
+        if source_kind(input_id) in ("airplay", "spotify"):  # not implemented there
+            play.pop("shuffle", None)
+            play.pop("repeat", None)
+        if source_kind(input_id) == "tuner" and not play.get("band"):
+            # Play_Info did not say which band is active: ask the tuner directly.
+            try:
+                play["band"] = await self.api_client.async_get_tuner_band()
+            except NetworkPlayerApiError as err:
+                _LOGGER.debug("Tuner band read failed: %s", err)
+        if band := play.get("band"):
+            await self._async_update_presets(band)
+        if play.get("band") == "FM":
+            # Authoritative FM frequency (feeds the tuning slider).
+            try:
+                mhz = await self.api_client.async_get_tuner_fm_frequency()
+            except NetworkPlayerApiError as err:
+                _LOGGER.debug("FM frequency read failed: %s", err)
+            else:
+                if mhz is not None:
+                    play.update(
+                        freq_value=mhz, freq_unit="MHz", frequency=format_frequency("FM", mhz)
+                    )
+        self._apply_artwork(play, source_kind(input_id))
+        return play
+
+    def _apply_artwork(self, play: dict[str, Any], kind: str) -> None:
+        """Attach the cached Internet artwork URL; look it up in the background if new."""
+        play["cover_url"] = None
+        query = art_query(kind, play)
+        play["art_query"] = query
+        if query is None:
+            return
+        cached = self.artwork.cached(query)
+        if cached is not None:
+            play["cover_url"] = cached or None
+            self._apply_disc_info(play, query)
+        elif query not in self._art_pending:
+            self._art_pending.add(query)
+            self.config_entry.async_create_background_task(
+                self.hass, self._async_lookup_artwork(query), f"{DOMAIN}_artwork"
+            )
+
+    async def _async_lookup_artwork(self, query: tuple[str, str]) -> None:
+        try:
+            url = await self.artwork.async_resolve(query)
+        finally:
+            self._art_pending.discard(query)
+        play = self._raw.get("play") or {}
+        if play.get("art_query") != query:
+            return
+        updated = {**play, "meta": {**play.get("meta", {})}}
+        if url:
+            updated["cover_url"] = url
+        self._apply_disc_info(updated, query)
+        self.async_set_updated_data({**self._raw, "play": updated})
+
+    def _apply_disc_info(self, play: dict[str, Any], query: tuple[str, str]) -> None:
+        """Fill in artist / title of a CD track from the online lookup (never overrides)."""
+        for key, value in (self.artwork.info.get(query) or {}).items():
+            target = {"title": "song"}.get(key, key)
+            play["meta"].setdefault(target, value)
+
+    async def _async_update_presets(self, band: str) -> None:
+        """Read the stored presets of ``band`` (cached, re-read every SLOW_POLL_INTERVAL)."""
+        last = self._presets_read.get(band, float("-inf"))
+        if time.monotonic() - last < SLOW_POLL_INTERVAL:
+            return
+        try:
+            self._presets[band] = await self.api_client.async_get_tuner_presets(band)
+        except NetworkPlayerApiError as err:
+            _LOGGER.debug("Preset list read failed (%s): %s", band, err)
+            return
+        self._presets_read[band] = time.monotonic()
+
+    async def _async_fetch_slow(self, power_on: bool = True) -> None:
+        """Refresh rarely-changing values. A failing group keeps its last values."""
+        if self._slow and not power_on:
+            # Standby: keep the last known values (alarm, sound, settings) untouched
+            # and re-read them as soon as the player is switched on.
+            return
+        for fetch in (
+            self.api_client.async_get_sound,
+            self.api_client.async_get_settings,
+            self.api_client.async_get_timer,
+        ):
+            try:
+                self._slow.update(await fetch())
+            except NetworkPlayerApiError as err:
+                _LOGGER.debug("Slow update failed (%s): %s", fetch.__name__, err)
+        self._last_slow = time.monotonic()
+
+    @callback
+    def _check_power_on(self, basic: dict[str, Any]) -> None:
+        """Sync the device clock when the player has just been switched on."""
+        power = basic.get("power")
+        previous, self._last_power = self._last_power, power
+        if self.auto_clock and power == "on" and previous not in (None, "on"):
+            self.config_entry.async_create_background_task(
+                self.hass, self._async_sync_clock(), f"{DOMAIN}_auto_clock"
+            )
+
+    async def _async_sync_clock(self) -> None:
+        await asyncio.sleep(5)  # the player needs a moment after power-on
+        try:
+            await self.api_client.set_clock(dt_util.now())
+        except NetworkPlayerApiError as err:
+            _LOGGER.warning("Automatic clock update failed: %s", err)
+        else:
+            _LOGGER.debug("Device clock updated after power on")
+
+    def _set_interval(
+        self, basic: dict[str, Any], play: dict[str, Any] | None = None
+    ) -> None:
+        """Poll fastest while playing, normally while on, slowly in standby."""
+        if basic.get("power") != "on":
+            self.update_interval = SCAN_INTERVAL_OFF
+        elif (play or {}).get("playback") == "play":
+            self.update_interval = SCAN_INTERVAL_PLAYING
+        else:
+            self.update_interval = SCAN_INTERVAL_ON
+
+    # ------------------------------------------------------------- commands
+
+    async def async_command(
+        self,
+        command: Awaitable[None],
+        *,
+        refresh: str | None = None,
+        delay: float = 0.0,
+        **optimistic: Any,
+    ) -> None:
+        """Run an API command.
+
+        ``optimistic`` values are applied to the data immediately. ``refresh``
+        ("basic", "play", "sound", "settings" or "timer") reads the device back, right
+        away or after ``delay`` seconds in the background.
+        """
+        try:
+            await command
+        except NetworkPlayerApiError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
+
+        if optimistic:
+            self._apply_local(optimistic)
+        if not refresh:
+            return
+        if delay:
+            self._schedule_section_refresh(refresh, delay)
+            return
+        try:
+            await self._async_refresh_section(refresh)
+        except HomeAssistantError as err:
+            _LOGGER.debug("Read-back after command failed: %s", err)
+
+    async def async_set_alarm(
+        self,
+        *,
+        start: str | None = None,
+        volume: int | None = None,
+        repeat: str | None = None,
+    ) -> None:
+        """Change one or more alarm parameters, keeping the others."""
+        data = self.data
+        start = start or data.get("timer_start") or "06:30"
+        repeat = repeat or data.get("timer_repeat") or "once"
+        if not ALARM_TIME_RE.fullmatch(start):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_alarm_time",
+                translation_placeholders={"time": start},
+            )
+        if volume is None:
+            volume = data.get("timer_volume") or 0
+        await self.async_command(
+            self.api_client.set_alarm_param(start, volume, repeat),
+            refresh="timer",
+            delay=1.0,
+            timer_start=start,
+            timer_volume=volume,
+            timer_repeat=repeat,
+        )
+
+    @callback
+    def _apply_local(self, values: dict[str, Any], hold: float = OPTIMISTIC_HOLD) -> None:
+        """Apply optimistic values now. Keys like 'play.band' address the play dict."""
+        expires = time.monotonic() + hold
+        for key, value in values.items():
+            if key in self._slow:
+                self._slow[key] = value
+            self._pending[key] = (value, expires)
+        self.async_set_updated_data(self._raw or self.data)
+
+    def _overlay(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Show pending optimistic values until the device confirms them or they expire."""
+        if not self._pending:
+            return data
+        now = time.monotonic()
+        data = {**data}
+        play = {**(data.get("play") or {})}
+        for key, (value, expires) in list(self._pending.items()):
+            target = play if key.startswith("play.") else data
+            name = key.removeprefix("play.")
+            if now >= expires or target.get(name) == value:
+                del self._pending[key]
+                continue
+            target[name] = value
+        if play or "play" in data:
+            data["play"] = play
+        return data
+
+    @callback
+    def async_set_updated_data(self, data: dict[str, Any]) -> None:
+        """Publish ``data`` (device values only) with the optimistic values on top."""
+        self._raw = data
+        super().async_set_updated_data(self._overlay(data))
+
+    async def _async_refresh_section(self, section: str) -> None:
+        try:
+            if section == "basic":
+                basic = await self.api_client.async_get_basic_status()
+                self._check_power_on(basic)
+                play = await self._async_fetch_play(basic)
+                self._set_interval(basic, play)
+                self.async_set_updated_data(
+                    {**self._raw, **basic, "play": play, "tuner_presets": self._presets}
+                )
+                return
+            if section == "play":
+                play = await self._async_fetch_play(self._raw)
+                self.async_set_updated_data(
+                    {**self._raw, "play": play, "tuner_presets": self._presets}
+                )
+                return
+            fetch = {
+                "sound": self.api_client.async_get_sound,
+                "settings": self.api_client.async_get_settings,
+                "timer": self.api_client.async_get_timer,
+            }[section]
+            self._slow.update(await fetch())
+            self.async_set_updated_data({**self._raw, **self._slow})
+        except NetworkPlayerApiError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="refresh_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
+
+    def _schedule_section_refresh(self, section: str, delay: float) -> None:
+        async def _delayed() -> None:
+            await asyncio.sleep(delay)
+            try:
+                await self._async_refresh_section(section)
+            except HomeAssistantError as err:
+                _LOGGER.debug("Delayed refresh failed: %s", err)
+
+        self.config_entry.async_create_background_task(
+            self.hass, _delayed(), f"{DOMAIN}_refresh_{section}"
+        )
+
+    # --------------------------------------------------------------- inputs
+
+    def input_entries(self) -> dict[str, tuple[str, str | None]]:
+        """Selectable inputs: label -> (input id, tuner band). The tuner is split FM / DAB."""
+        entries: dict[str, tuple[str, str | None]] = {}
+        for input_id, name in (self.data or {}).get("input_names", {}).items():
+            if source_kind(input_id) == "tuner":
+                for band in TUNER_BANDS:
+                    entries[f"{name} {band}"] = (input_id, band)
+            else:
+                entries[name] = (input_id, None)
+        return entries
+
+    def current_input_label(self) -> str | None:
+        data = self.data or {}
+        input_id = data.get("input")
+        if input_id is None:
+            return None
+        band = (data.get("play") or {}).get("band")
+        fallback = None
+        for label, (entry_id, entry_band) in self.input_entries().items():
+            if entry_id != input_id:
+                continue
+            if entry_band is None or entry_band == band:
+                return label
+            fallback = fallback or label
+        return fallback if source_kind(input_id) == "tuner" and not band else None
+
+    async def async_select_input(self, label: str) -> None:
+        """Switch input; for 'Tuner FM' / 'Tuner DAB' also set the band."""
+        if (entry := self.input_entries().get(label)) is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="unknown_input",
+                translation_placeholders={"input": label},
+            )
+        input_id, band = entry
+
+        async def _switch() -> None:
+            await self.api_client.set_source(input_id)
+            if band:
+                await asyncio.sleep(1.5)  # let the tuner become the active input
+                await self.api_client.set_tuner_band(band)
+
+        optimistic: dict[str, Any] = {"input": input_id}
+        if band:
+            optimistic["play.band"] = band
+        await self.async_command(
+            _switch(), refresh="basic", delay=2.5 if band else 1.0, **optimistic
+        )
+
+    # -------------------------------------------------------------- tuner
+
+    async def async_step_preset(self, step: int) -> None:
+        """Preset up (+1) / down (-1) through the stored presets of the active band."""
+        play = (self.data or {}).get("play") or {}
+        band = play.get("band") or "FM"
+        stored = sorted(((self.data or {}).get("tuner_presets") or {}).get(band, {})) or list(
+            range(1, MAX_PRESETS + 1)
+        )
+        try:
+            current = int(str(play.get("preset")))
+        except ValueError:
+            current = stored[0] - 1 if step > 0 else stored[-1] + 1
+        if current in stored:
+            preset = stored[(stored.index(current) + step) % len(stored)]
+        else:  # current slot is empty: nearest stored one in that direction
+            ahead = [p for p in stored if p > current] or stored
+            behind = [p for p in stored if p < current] or stored
+            preset = ahead[0] if step > 0 else behind[-1]
+        await self.async_command(
+            self.api_client.set_tuner_preset(preset, band),
+            refresh="play",
+            delay=1.0,
+            **{"play.preset": str(preset)},
+        )
+
+    async def async_tuner_scan(self, direction: str) -> None:
+        """Auto scan to the next / previous station (FM) or service (DAB)."""
+        band = ((self.data or {}).get("play") or {}).get("band")
+        if band not in TUNER_BANDS:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="tuner_band_unknown",
+            )
+        await self.async_command(
+            self.api_client.set_tuner_search(band, direction), refresh="play", delay=2.0
+        )
+
+    # -------------------------------------------------------------- helpers
+
+    def get_range(
+        self, name: str, default: tuple[int, int, int]
+    ) -> tuple[int, int, int]:
+        """Return (min, max, step) reported by the device, or ``default``."""
+        rng = (self.data or {}).get("ranges", {}).get(name)
+        if not rng:
+            return default
+        return rng["min"], rng["max"], rng["step"]
+
+    @property
+    def volume_max(self) -> int:
+        return self.get_range("volume", (0, DEFAULT_VOLUME_MAX, 1))[1]
+
+
+type YamahaNP560ConfigEntry = ConfigEntry[NetworkPlayerDataUpdateCoordinator]

@@ -1,0 +1,245 @@
+{
+  "config": {
+    "flow_title": "Network Player: {name}",
+    "step": {
+      "user": {
+        "description": "Set up the Yamaha Network Player to integrate with Home Assistant.",
+        "data": {
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "Hostname or IP address of the Yamaha Network Player."
+        }
+      },
+      "confirm": {
+        "description": "Do you want to set up {name}?"
+      },
+      "reconfigure": {
+        "description": "Change the address of the Yamaha Network Player.",
+        "data": {
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "New hostname or IP address of the same Yamaha Network Player."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "no_np_device": "This device doesn't seem to be a Yamaha Network Player.",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "Device is already configured",
+      "cannot_connect": "Failed to connect",
+      "no_np_device": "This device doesn't seem to be a Yamaha Network Player.",
+      "no_serial": "The device did not report a serial number.",
+      "reconfigure_successful": "The address was updated.",
+      "wrong_device": "This is a different device than the one that was set up."
+    }
+  },
+  "entity": {
+    "number": {
+      "eq_low": {
+        "name": "Equalizer Low"
+      },
+      "eq_mid": {
+        "name": "Equalizer Mid"
+      },
+      "eq_high": {
+        "name": "Equalizer High"
+      },
+      "balance": {
+        "name": "Balance"
+      },
+      "dimmer": {
+        "name": "Display Dimmer"
+      },
+      "volume": {
+        "name": "Volume"
+      },
+      "alarm_volume": {
+        "name": "Alarm Volume"
+      },
+      "fm_frequency": {
+        "name": "FM Frequency"
+      }
+    },
+    "select": {
+      "standby_mode": {
+        "name": "Standby Mode"
+      },
+      "sleep_timer": {
+        "name": "Sleep Timer"
+      },
+      "alarm_hour": {
+        "name": "Alarm Hour"
+      },
+      "alarm_minute": {
+        "name": "Alarm Minute"
+      },
+      "alarm_repeat": {
+        "name": "Alarm Repeat"
+      },
+      "tuner_band": {
+        "name": "Tuner Band"
+      },
+      "input": {
+        "name": "Input"
+      },
+      "tuner_preset": {
+        "name": "Tuner Preset"
+      },
+      "repeat": {
+        "name": "Repeat",
+        "state": {
+          "off": "Off",
+          "one": "One",
+          "all": "All"
+        }
+      }
+    },
+    "switch": {
+      "shuffle": {
+        "name": "Shuffle"
+      },
+      "auto_clock": {
+        "name": "Auto Clock Update"
+      },
+      "power": {
+        "name": "Power"
+      },
+      "mute": {
+        "name": "Mute"
+      },
+      "enhancer": {
+        "name": "Enhancer"
+      },
+      "alarm": {
+        "name": "Alarm"
+      }
+    },
+    "button": {
+      "clock_update": {
+        "name": "Clock Update"
+      },
+      "cd_tray": {
+        "name": "CD Tray"
+      },
+      "volume_plus": {
+        "name": "Volume Plus"
+      },
+      "volume_minus": {
+        "name": "Volume Minus"
+      },
+      "tuner_search_down": {
+        "name": "Tuner Search Down"
+      },
+      "tuner_search_up": {
+        "name": "Tuner Search Up"
+      },
+      "player_play": {
+        "name": "Play"
+      },
+      "player_pause": {
+        "name": "Pause"
+      },
+      "player_stop": {
+        "name": "Stop"
+      },
+      "player_previous": {
+        "name": "Previous Track"
+      },
+      "player_next": {
+        "name": "Next Track"
+      },
+      "player_rewind": {
+        "name": "Rewind"
+      },
+      "player_forward": {
+        "name": "Fast Forward"
+      }
+    },
+    "time": {
+      "alarm_time": {
+        "name": "Alarm Time"
+      }
+    },
+    "binary_sensor": {
+      "firmware_update": {
+        "name": "Firmware Update"
+      }
+    },
+    "sensor": {
+      "tuner_frequency": {
+        "name": "Tuner Frequency"
+      },
+      "tuner_station": {
+        "name": "Radio Station"
+      },
+      "tuner_station_info": {
+        "name": "Station Info"
+      },
+      "tuner_tuned": {
+        "name": "Radio Tuned"
+      },
+      "dab_signal_quality": {
+        "name": "DAB Signal Quality"
+      },
+      "dab_bitrate": {
+        "name": "DAB Bitrate"
+      },
+      "dab_audio_mode": {
+        "name": "DAB Audio Mode"
+      },
+      "dab_plus": {
+        "name": "DAB+"
+      },
+      "player_artist": {
+        "name": "Artist"
+      },
+      "player_song": {
+        "name": "Song"
+      },
+      "player_play_time": {
+        "name": "Play Time"
+      },
+      "dab_channel_label": {
+        "name": "DAB Channel Label"
+      },
+      "dab_ensemble": {
+        "name": "DAB Ensemble"
+      },
+      "dab_category": {
+        "name": "DAB Category"
+      },
+      "dab_id": {
+        "name": "DAB ID"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_item": "Invalid item {item}",
+    "source_not_browsable": "Source '{source}' cannot be browsed",
+    "browse_failed": "{error}",
+    "not_playable": "Not a playable item: {item}",
+    "item_not_found": "Item not found: {item}",
+    "top_menu_failed": "Could not return to the top menu",
+    "source_not_ready": "Source {source} is not ready",
+    "player_busy": "The player is busy, please try again",
+    "folder_not_found": "Folder not found: {folder}",
+    "not_a_folder": "Not a folder: {item}",
+    "folder_timeout": "The player timed out opening {folder}",
+    "jump_failed": "The player failed to jump to line {line}",
+    "power_on_for_clock": "Switch the player on before updating its clock",
+    "command_failed": "The command failed: {error}",
+    "invalid_alarm_time": "Invalid alarm time '{time}': use 00:00 to 23:59",
+    "refresh_failed": "Reading the player state failed: {error}",
+    "unknown_input": "Unknown input: {input}",
+    "tuner_band_unknown": "The tuner band is unknown",
+    "power_on_required": "Switch the player on to change this setting",
+    "no_active_source": "There is no active source",
+    "invalid_preset": "Invalid preset: {preset}",
+    "power_on_to_browse": "Turn the player on to browse"
+  }
+}

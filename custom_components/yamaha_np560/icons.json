@@ -1,0 +1,181 @@
+{
+  "entity": {
+    "number": {
+      "eq_low": {
+        "default": "mdi:equalizer"
+      },
+      "eq_mid": {
+        "default": "mdi:equalizer"
+      },
+      "eq_high": {
+        "default": "mdi:equalizer"
+      },
+      "balance": {
+        "default": "mdi:tune-variant"
+      },
+      "dimmer": {
+        "default": "mdi:lightbulb"
+      },
+      "fm_frequency": {
+        "default": "mdi:radio"
+      },
+      "volume": {
+        "default": "mdi:volume-high"
+      },
+      "alarm_volume": {
+        "default": "mdi:volume-high"
+      }
+    },
+    "select": {
+      "standby_mode": {
+        "default": "mdi:power-settings"
+      },
+      "sleep_timer": {
+        "default": "mdi:sleep"
+      },
+      "alarm_hour": {
+        "default": "mdi:alarm"
+      },
+      "alarm_minute": {
+        "default": "mdi:alarm"
+      },
+      "alarm_repeat": {
+        "default": "mdi:alarm-multiple"
+      },
+      "tuner_band": {
+        "default": "mdi:radio-tower"
+      },
+      "input": {
+        "default": "mdi:import"
+      },
+      "tuner_preset": {
+        "default": "mdi:star-box"
+      },
+      "repeat": {
+        "default": "mdi:repeat"
+      }
+    },
+    "switch": {
+      "shuffle": {
+        "default": "mdi:shuffle-variant"
+      },
+      "auto_clock": {
+        "default": "mdi:clock-check-outline"
+      },
+      "power": {
+        "default": "mdi:power-off",
+        "state": {
+          "on": "mdi:power"
+        }
+      },
+      "mute": {
+        "default": "mdi:volume-low",
+        "state": {
+          "on": "mdi:volume-mute"
+        }
+      },
+      "enhancer": {
+        "default": "mdi:tune-variant"
+      },
+      "alarm": {
+        "default": "mdi:alarm"
+      }
+    },
+    "button": {
+      "clock_update": {
+        "default": "mdi:clock-check"
+      },
+      "cd_tray": {
+        "default": "mdi:disc"
+      },
+      "volume_plus": {
+        "default": "mdi:volume-plus"
+      },
+      "volume_minus": {
+        "default": "mdi:volume-minus"
+      },
+      "tuner_search_down": {
+        "default": "mdi:rewind"
+      },
+      "tuner_search_up": {
+        "default": "mdi:fast-forward"
+      },
+      "player_play": {
+        "default": "mdi:play"
+      },
+      "player_pause": {
+        "default": "mdi:pause"
+      },
+      "player_stop": {
+        "default": "mdi:stop"
+      },
+      "player_previous": {
+        "default": "mdi:skip-previous"
+      },
+      "player_next": {
+        "default": "mdi:skip-next"
+      },
+      "player_rewind": {
+        "default": "mdi:rewind"
+      },
+      "player_forward": {
+        "default": "mdi:fast-forward"
+      }
+    },
+    "time": {
+      "alarm_time": {
+        "default": "mdi:alarm"
+      }
+    },
+    "binary_sensor": {
+      "firmware_update": {
+        "default": "mdi:package-up",
+        "state": {
+          "on": "mdi:package-up",
+          "off": "mdi:package-check"
+        }
+      }
+    },
+    "sensor": {
+      "tuner_frequency": {
+        "default": "mdi:radio-tower"
+      },
+      "tuner_station": {
+        "default": "mdi:radio-tower"
+      },
+      "tuner_station_info": {
+        "default": "mdi:radio-tower"
+      },
+      "tuner_tuned": {
+        "default": "mdi:radio-tower"
+      },
+      "dab_bitrate": {
+        "default": "mdi:access-point"
+      },
+      "dab_plus": {
+        "default": "mdi:access-point"
+      },
+      "dab_channel_label": {
+        "default": "mdi:radio-tower"
+      },
+      "dab_ensemble": {
+        "default": "mdi:radio-tower"
+      },
+      "dab_category": {
+        "default": "mdi:radio-tower"
+      },
+      "dab_id": {
+        "default": "mdi:radio-tower"
+      },
+      "player_artist": {
+        "default": "mdi:account-music"
+      },
+      "player_song": {
+        "default": "mdi:music"
+      },
+      "player_play_time": {
+        "default": "mdi:clock-time-eight-outline"
+      }
+    }
+  }
+}
