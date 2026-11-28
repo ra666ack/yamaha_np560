@@ -2,6 +2,7 @@
 
 Local control of the Yamaha CRX-N560D / NP560 network player over its XML remote-control
 API. No cloud account is needed; Home Assistant talks to the player on your network.
+Reverse engineered from the official but discontinued Yamaha Network Player app.
 
 ## What you get
 
@@ -12,8 +13,8 @@ are looked up on the Internet, with a bundled fallback picture.
 
 ## Supported devices
 
-* Yamaha CRX-N560D (NP560 network player). Other Yamaha MusicCast-less players with the
-  same `YamahaRemoteControl` XML API may work but are untested.
+* Tested on European version of the Yamaha CRX-N560D (NP560 network player) including DAB.
+* Other Yamaha MusicCast-less players with the same `YamahaRemoteControl` XML API may work but are untested (e.g. NP-S2000, CD-N500, CD-N301).
 * The player must be reachable on the network (UPnP on port 8080, control on port 80).
   In *Eco* standby the player switches its network off, so it cannot be woken from Home Assistant.
 
