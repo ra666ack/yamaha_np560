@@ -68,6 +68,15 @@ async def test_select_values(hass: HomeAssistant, integration, device) -> None:
     assert hass.states.get("select.living_room_repeat").state == "all"
 
 
+async def test_select_auto_power_off(hass: HomeAssistant, integration, device) -> None:
+    entity = "select.living_room_auto_power_off"
+    assert hass.states.get(entity).state == "8 h"
+    await act(hass, SELECT, SERVICE_SELECT_OPTION, entity, **{ATTR_OPTION: "2 h"})
+    assert device.state["auto_off"] == "2 Hr"
+    await act(hass, SELECT, SERVICE_SELECT_OPTION, entity, **{ATTR_OPTION: "Off"})
+    assert device.state["auto_off"] == "Off"
+
+
 async def test_select_standby_mode_notification(hass: HomeAssistant, integration, device) -> None:
     entity = "select.living_room_standby_mode"
     await act(hass, SELECT, SERVICE_SELECT_OPTION, entity, **{ATTR_OPTION: "Eco"})
@@ -396,3 +405,15 @@ async def test_diagnostics(hass: HomeAssistant, integration, hass_client) -> Non
     assert result["data"]["mac_address"] == "**REDACTED**"
     assert result["data"]["model_name"] == "CRX-N560D"
     assert result["last_update_success"] is True
+
+
+async def test_integration_disabled_entities_are_enabled(hass: HomeAssistant, integration) -> None:
+    registry = er.async_get(hass)
+    power = "switch.living_room_power"
+    registry.async_update_entity(power, disabled_by=er.RegistryEntryDisabler.INTEGRATION)
+    mute = "switch.living_room_mute"
+    registry.async_update_entity(mute, disabled_by=er.RegistryEntryDisabler.USER)
+    await hass.config_entries.async_reload(integration.entry_id)
+    await hass.async_block_till_done()
+    assert registry.async_get(power).disabled_by is None
+    assert registry.async_get(mute).disabled_by is er.RegistryEntryDisabler.USER

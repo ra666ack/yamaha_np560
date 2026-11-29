@@ -28,6 +28,7 @@ async def async_setup_entry(
     async_add_entities(
         [
             StandbyModeSelect(coordinator),
+            AutoPowerOffSelect(coordinator),
             SleepTimerSelect(coordinator),
             AlarmRepeatSelect(coordinator),
             TunerBandSelect(coordinator),
@@ -69,6 +70,34 @@ class StandbyModeSelect(PowerRequiredMixin,NetworkPlayerEntity, SelectEntity):
             )
         elif option != "Eco":
             persistent_notification.async_dismiss(self.hass, notification_id)
+
+
+class AutoPowerOffSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
+    """Auto Power Off timer."""
+
+    _attr_translation_key = "auto_power_off"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_options = ["Off", "2 h", "4 h", "8 h", "12 h"]
+
+    def __init__(self, coordinator: NetworkPlayerDataUpdateCoordinator) -> None:
+        super().__init__(coordinator, "auto_power_off")
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._value("auto_power_off") is not None
+
+    @property
+    def current_option(self) -> str | None:
+        value = self._value("auto_power_off")
+        return value if value in self._attr_options else None
+
+    async def async_select_option(self, option: str) -> None:
+        await self.coordinator.async_command(
+            self.api.set_auto_power_off(option),
+            refresh="settings",
+            delay=1.0,
+            auto_power_off=option,
+        )
 
 
 class SleepTimerSelect(PowerRequiredMixin,NetworkPlayerEntity, SelectEntity):

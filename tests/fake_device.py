@@ -83,6 +83,7 @@ class FakeDevice:
             "enhancer": "On",
             "dimmer": 2,
             "saving": "Normal",
+            "auto_off": "8 Hr",
             "update": "Unavailable",
             "timer_mode": "Off",
             "timer_start": "06:30",
@@ -170,6 +171,8 @@ class FakeDevice:
             s["dimmer"] = int(text)
         elif key == ("System", "Power_Control", "Saving"):
             s["saving"] = text
+        elif key == ("System", "Power_Control", "Auto_Power_Standby"):
+            s["auto_off"] = text
         if key in self.rc_paths:
             return 200, f'<YAMAHA_AV RC="{self.rc_paths[key]}"></YAMAHA_AV>'
         return 200, '<YAMAHA_AV RC="0"></YAMAHA_AV>'
@@ -184,12 +187,15 @@ class FakeDevice:
             ("System", "Sound", "Enhancer"): s["enhancer"],
             ("System", "Misc", "Display", "FL_Dimmer"): s["dimmer"],
             ("System", "Power_Control", "Saving"): s["saving"],
+            ("System", "Power_Control", "Auto_Power_Standby"): s["auto_off"],
             ("System", "Misc", "Update", "Yamaha_Network_Site", "Status"): s["update"],
             ("System", "Misc", "Timer", "Mode"): s["timer_mode"],
             ("Tuner", "Play_Control", "Band"): s["band"],
             ("Tuner", "Play_Control", "Preset", s["band"], "Preset_Sel"): s["preset"],
         }
         if key in simple:
+            if simple[key] is None:  # unsupported setting
+                return None
             return self._wrap(key, simple[key])
         if key == ("System", "Config"):
             return self._wrap(key[:1], SYSTEM_CONFIG)

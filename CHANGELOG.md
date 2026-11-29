@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3 - 2026-11-29
+
+### Fixed
+- Entities that earlier versions disabled by default (Power, Mute, Volume, Volume +/-, ...) are enabled again on setup. Entities you disabled yourself stay disabled.
+
+### Added
+- Select "Auto Power Off" (Off, 2 h, 4 h, 8 h, 12 h) for the player's automatic power-off timer (`System/Power_Control/Auto_Power_Standby`). Verified on a CRX-N560D: Off, 2, 4, 8 and 12 h.
+
 ## 1.0.2 - 2026-11-29
 
 ### Changed

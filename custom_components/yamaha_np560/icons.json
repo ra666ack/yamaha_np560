@@ -30,6 +30,9 @@
       "standby_mode": {
         "default": "mdi:power-settings"
       },
+      "auto_power_off": {
+        "default": "mdi:power-sleep"
+      },
       "sleep_timer": {
         "default": "mdi:sleep"
       },

@@ -128,7 +128,9 @@ async def test_basic_sound_settings_timer(client, device) -> None:
         "eq_low": 1, "eq_mid": 0, "eq_high": -1, "balance": 2, "enhancer": "on", "dimmer": 2
     }
     settings = await client.async_get_settings()
-    assert settings == {"standby_mode": "normal", "firmware_update": "unavailable"}
+    assert settings == {
+        "auto_power_off": "8 h", "standby_mode": "normal", "firmware_update": "unavailable"
+    }
     timer = await client.async_get_timer()
     assert timer == {
         "timer_mode": "off", "timer_start": "06:30", "timer_repeat": "once", "timer_volume": 15
@@ -321,3 +323,17 @@ async def test_encrypted_ymf_picture_is_ignored(client, device) -> None:
     assert not (await client.async_get_play_info("SERVER")).get("art_url")
     device.state["play"] = device.state["play"].replace("YMF", "JPEG")
     assert (await client.async_get_play_info("SERVER"))["art_url"].endswith("/art/14")
+
+
+async def test_auto_power_off_set_and_probe(client, device) -> None:
+    await client.async_get_settings()
+    await client.set_auto_power_off("12 h")
+    assert device.state["auto_off"] == "12 Hr"
+    await client.set_auto_power_off("Off")
+    assert device.state["auto_off"] == "Off"
+    assert (await client.async_get_settings())["auto_power_off"] == "Off"
+
+
+async def test_auto_power_off_unsupported(client, device) -> None:
+    device.state["auto_off"] = None
+    assert (await client.async_get_settings())["auto_power_off"] is None

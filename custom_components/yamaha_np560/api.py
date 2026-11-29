@@ -59,6 +59,30 @@ def _to_int(text: str | None) -> int | None:
         return None
 
 
+# Auto Power Off: the tag was found by probing a CRX-N560D ("2 Hr", "8 Hr", ...).
+# The other candidates are fallbacks for firmware variants.
+AUTO_POWER_OFF_PATHS: tuple[tuple[str, ...], ...] = (
+    ("System", "Power_Control", "Auto_Power_Standby"),
+    ("System", "Power_Control", "Auto_Power_Down"),
+    ("System", "Power_Control", "Auto_Power_Off"),
+    ("System", "Misc", "Auto_Power_Down"),
+    ("System", "Misc", "Auto_Power_Off"),
+)
+_AUTO_OFF_RE = re.compile(r"(\d{1,2})\s*h(?:r|rs|ours?)?", re.ASCII | re.IGNORECASE)
+
+
+def _parse_auto_power_off(text: str | None) -> str | None:
+    """Normalise a device value ("8H", "Off", ...) to "Off" or "<n> h"."""
+    if text is None or not text.strip():
+        return None
+    if text.strip().lower() in ("off", "0"):
+        return "Off"
+    match = _AUTO_OFF_RE.fullmatch(text.strip()) or re.fullmatch(
+        r"(\d{1,2})", text.strip(), re.ASCII
+    )
+    return f"{int(match.group(1))} h" if match else None
+
+
 def _lower(text: str | None) -> str | None:
     if text is None or not text.strip():
         return None
@@ -90,6 +114,8 @@ class NetworkPlayerApiClient:
         self._ctrl_url = f"http://{host}/YamahaRemoteControl/ctrl"
         # The device handles only one request at a time reliably.
         self._lock = asyncio.Lock()
+        self._auto_off_path: tuple[str, ...] | None = None
+        self._auto_off_probed = False
 
     # ------------------------------------------------------------------ core
 
@@ -302,6 +328,7 @@ class NetworkPlayerApiClient:
     async def async_get_settings(self) -> dict[str, Any]:
         """Standby mode and firmware update status."""
         return {
+            "auto_power_off": await self._async_get_auto_power_off(),
             "standby_mode": _lower(
                 await self._get_text("System", "Power_Control", "Saving")
             ),
@@ -311,6 +338,25 @@ class NetworkPlayerApiClient:
                 )
             ),
         }
+
+    async def _async_get_auto_power_off(self) -> str | None:
+        """Read Auto Power Off; the (undocumented) command is probed once."""
+        paths = (
+            (self._auto_off_path,)
+            if self._auto_off_path
+            else (() if self._auto_off_probed else AUTO_POWER_OFF_PATHS)
+        )
+        for path in paths:
+            try:
+                value = _parse_auto_power_off(await self._get_text(*path))
+            except NetworkPlayerApiError:
+                continue
+            if value is not None:
+                self._auto_off_path = path
+                self._auto_off_probed = True
+                return value
+        self._auto_off_probed = True
+        return None
 
     async def async_get_timer(self) -> dict[str, Any]:
         """Alarm timer."""
@@ -367,6 +413,12 @@ class NetworkPlayerApiClient:
 
     async def set_enhancer(self, state: bool) -> None:
         await self._put(("System", "Sound", "Enhancer"), "On" if state else "Off")
+
+    async def set_auto_power_off(self, option: str) -> None:
+        """Set Auto Power Off to "Off" or "<n> h" (device format: "Off", "2 Hr", ...)."""
+        path = self._auto_off_path or AUTO_POWER_OFF_PATHS[0]
+        value = "Off" if option.lower() == "off" else f"{int(option.split()[0])} Hr"
+        await self._put(path, value)
 
     async def set_standby_mode(self, mode: str) -> None:
         await self._put(("System", "Power_Control", "Saving"), mode.capitalize())
