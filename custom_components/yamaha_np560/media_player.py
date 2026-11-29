@@ -145,9 +145,18 @@ class NetworkPlayerMediaPlayer(NetworkPlayerEntity, MediaPlayerEntity):
 
     @property
     def media_content_type(self) -> MediaType | str | None:
+        # Home Assistant's cards only show the artist line for music
+        if self._kind in ("tuner", "server", "spotify", "usb", "cd", "airplay"):
+            return MediaType.MUSIC
+        return MediaType.CHANNEL if self._kind == "netradio" else None
+
+    @property
+    def media_channel(self) -> str | None:
+        """Tuner / net radio: the station name."""
         if self._kind in ("tuner", "netradio"):
-            return MediaType.CHANNEL
-        return MediaType.MUSIC if self._kind in ("server", "spotify", "usb", "cd", "airplay") else None
+            station: str | None = self._play.get("meta", {}).get("station")
+            return station
+        return None
 
     @property
     def media_title(self) -> str | None:
@@ -172,24 +181,31 @@ class NetworkPlayerMediaPlayer(NetworkPlayerEntity, MediaPlayerEntity):
         # Sources without track info (AUX, digital in): show the input name.
         return self.source if self._kind in ("cd", "other") else None
 
+    def _tuner_info(self) -> str | None:
+        """Band, frequency and preset (e.g. 'FM 98.50 MHz • #3')."""
+        parts = [self._play.get("frequency") or self._play.get("band")]
+        if preset := self._play.get("preset"):
+            parts.append(f"#{preset}")
+        return " • ".join(p for p in parts if p) or None
+
     @property
     def media_artist(self) -> str | None:
-        """Tuner: band, frequency and preset (e.g. 'FM 98.5 MHz • #3')."""
+        """Tuner: the radio station (falls back to the frequency line)."""
         if self._kind == "tuner":
-            parts = [self._play.get("frequency") or self._play.get("band")]
-            if preset := self._play.get("preset"):
-                parts.append(f"#{preset}")
-            return " • ".join(p for p in parts if p) or None
+            station: str | None = self._play.get("meta", {}).get("station")
+            return station or self._tuner_info()
         artist: str | None = self._play.get("meta", {}).get("artist")
         return artist
 
     @property
     def media_album_name(self) -> str | None:
-        """Tuner / net radio: the station name."""
+        """Tuner: band, frequency and preset. Net radio: the station name."""
+        if self._kind == "tuner":
+            return self._tuner_info()
         meta = self._play.get("meta", {})
         album: str | None = (
             meta.get("station") or meta.get("album")
-            if self._kind in ("tuner", "netradio")
+            if self._kind == "netradio"
             else meta.get("album")
         )
         return album
@@ -393,7 +409,9 @@ class NetworkPlayerMediaPlayer(NetworkPlayerEntity, MediaPlayerEntity):
         def item(title: str, media_type: str, media_id: str, icon: str) -> BrowseMedia:
             return BrowseMedia(
                 title=title,
-                media_class=MediaClass.CHANNEL,
+                # "channel" is drawn as a TV by Home Assistant and there is no
+                # radio class, so the entries use the music note.
+                media_class=MediaClass.TRACK,
                 media_content_type=media_type,
                 media_content_id=media_id,
                 can_play=True,

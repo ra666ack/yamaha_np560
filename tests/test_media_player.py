@@ -107,8 +107,10 @@ async def test_state_tuner(hass: HomeAssistant, integration, device) -> None:
     await refresh(hass, integration)
     state = hass.states.get(MP_ID)
     assert state.attributes["media_title"] == "Artist - Song"
-    assert state.attributes["media_artist"] == "FM 98.50 MHz • #3"
-    assert state.attributes["media_album_name"] == "RADIO X"
+    assert state.attributes["media_artist"] == "RADIO X"  # the station
+    assert state.attributes["media_channel"] == "RADIO X"
+    assert state.attributes["media_content_type"] == "music"
+    assert state.attributes["media_album_name"] == "FM 98.50 MHz • #3"
     assert state.attributes["source"] == "Tuner FM"
 
     device.state["play"] = fd.DAB_PLAY
@@ -210,6 +212,7 @@ async def test_browse_tuner(hass: HomeAssistant, integration, device) -> None:
     titles = [c.title for c in root.children]
     assert titles[:2] == ["Scan up", "Scan down"]
     assert "1: 95.40 MHz" in titles
+    assert {c.media_class for c in root.children} == {"track"}  # not the TV icon of "channel"
 
 
 async def test_play_media_other_source_uses_browser(
@@ -292,3 +295,12 @@ async def test_airplay_has_no_shuffle_or_repeat(
     assert state.attributes["supported_features"] & 262144 == 0  # REPEAT_SET
     assert hass.states.get("switch.living_room_shuffle").state == "unavailable"
     assert hass.states.get("select.living_room_repeat").state == "unavailable"
+
+
+async def test_tuner_without_station_name_shows_frequency(
+    hass: HomeAssistant, integration, device
+) -> None:
+    device.state["input"] = "TUNER"
+    device.state["play"] = fd.FM_PLAY.replace("<Program_Service>RADIO X</Program_Service>", "")
+    await refresh(hass, integration)
+    assert hass.states.get(MP_ID).attributes["media_artist"] == "FM 98.50 MHz • #3"

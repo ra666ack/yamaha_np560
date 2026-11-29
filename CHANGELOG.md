@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 - 2026-11-29
+
+### Changed
+- Tuner (FM/DAB): the radio station is shown as the artist in the media player; band, frequency and preset moved to the album line. The tuner reports the content type "music" (the artist line is not shown for "channel") and the station as media channel.
+- Tuner browse entries (scan up/down, presets) use the music note instead of the TV icon.
+
 ## 1.0.1 - 2026-11-29
 
 ### Changed
