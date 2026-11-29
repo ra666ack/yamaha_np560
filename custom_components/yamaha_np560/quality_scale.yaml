@@ -102,8 +102,8 @@ rules:
   entity-device-class:
     status: done
   entity-disabled-by-default:
-    status: done
-    comment: Power, mute, volume number and volume buttons duplicate the media player and are disabled by default.
+    status: exempt
+    comment: Every entity is useful on its own, so all are enabled by default.
   entity-translations:
     status: done
   exception-translations:

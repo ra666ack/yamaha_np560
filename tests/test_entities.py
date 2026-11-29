@@ -162,6 +162,7 @@ async def test_alarm_locked_in_standby(hass: HomeAssistant, integration, device)
             await act(hass, domain, service, entity, **data)
         assert err.value.translation_key == "power_on_required"
     assert hass.states.get("select.living_room_standby_mode").state == STATE_UNAVAILABLE
+    assert hass.states.get("select.living_room_input").state == STATE_UNAVAILABLE
 
 
 # ----------------------------------------------------------------- numbers

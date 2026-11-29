@@ -139,7 +139,7 @@ class TunerBandSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
         )
 
 
-class InputSelect(NetworkPlayerEntity, SelectEntity):
+class InputSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
     """Input selector. The tuner is split into 'Tuner FM' and 'Tuner DAB'."""
 
     _attr_translation_key = "input"

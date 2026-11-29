@@ -137,9 +137,7 @@ class DimmerNumber(RangedNumber):
 
 
 class VolumeNumber(PowerRequiredMixin, NetworkPlayerEntity, NumberEntity):
-    """Volume as percentage. Disabled by default; the media player covers it."""
-
-    _attr_entity_registry_enabled_default = False
+    """Volume as percentage."""
 
     _attr_translation_key = "volume"
     _attr_mode = NumberMode.SLIDER

@@ -67,9 +67,7 @@ class CdTrayButton(NetworkPlayerEntity, ButtonEntity):
 
 
 class _VolumeStepButton(PowerRequiredMixin, NetworkPlayerEntity, ButtonEntity):
-    """Disabled by default; the media player covers volume steps."""
-
-    _attr_entity_registry_enabled_default = False
+    """Volume step."""
 
     _direction: str
 

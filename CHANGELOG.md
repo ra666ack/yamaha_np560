@@ -1,0 +1,21 @@
+# Changelog
+
+## 1.0.1 - 2026-11-29
+
+### Changed
+- Power switch, Mute switch, Volume number, Volume +/- buttons are enabled by default again. Entities that were disabled by the integration are enabled automatically after the update.
+- Browse menu and tuner scan entries use plain text instead of emoji (for example "Net Radio · active", "‹ Back", "Next page ›").
+- Volume sliders (Volume and Alarm Volume numbers) show whole numbers; the media player volume moves in whole percent steps.
+- Input select is unavailable in standby
+
+### Fixed
+- Artist, album and song are shown with AirPlay (media content type is now music).
+- Shuffle and repeat are no longer offered while playing Spotify or AirPlay, where the player does not support them.
+- Encrypted `YMF` pictures from the player are ignored; the Internet cover or the Yamaha default picture is used instead (fixes the title card replacing the artwork on Server).
+- Optimistic values (volume, power, input, ...) could be dropped early when cover art or a partial refresh arrived, making the entity jump back to the old value until the next poll.
+
+### Added
+- Quality scale file, README, tests (140, 98 % coverage), strict typing, reconfigure flow, GitHub Actions CI.
+
+## 1.0.0
+- Initial release: media player with tuner (FM/DAB), Net Radio, Server, USB, CD, AirPlay and Spotify; browsing; cover art and station logos; alarm, clock, sound and display controls; firmware update sensor.

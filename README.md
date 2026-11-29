@@ -55,16 +55,15 @@ confirms it. The firmware status is read once at start-up.
 | Platform | Entities |
 |----------|----------|
 | Media player | Power, volume, mute, source (Net Radio, Server, USB, CD, AirPlay, Spotify, Aux/Digital, *Tuner FM*, *Tuner DAB*), play/pause/stop/next/previous, shuffle, repeat, browse & play, tuner presets and scan, cover art |
-| Number | FM frequency, equalizer low/mid/high, balance, display dimmer, alarm volume, volume (disabled by default) |
-| Select | Input, tuner band, tuner preset (stored presets only), repeat, standby mode, sleep timer, alarm repeat |
-| Switch | Enhancer, shuffle, alarm, *Auto clock update*; power and mute (disabled by default) |
+| Number | FM frequency, equalizer low/mid/high, balance, display dimmer, alarm volume, volume |
+| Select | Input (unavailable in standby), tuner band, tuner preset (stored presets only), repeat, standby mode, sleep timer, alarm repeat |
+| Switch | Enhancer, shuffle, alarm, *Auto clock update*, power, mute |
 | Time | Alarm time |
-| Button | Play, pause, stop, previous, next, rewind, fast forward, tuner search up/down, clock update, CD tray; volume +/- (disabled by default) |
+| Button | Play, pause, stop, previous, next, rewind, fast forward, tuner search up/down, clock update, CD tray, volume +/- |
 | Sensor | Artist, song, play time, tuner frequency/station/station info/tuned, DAB id, quality, bitrate, category, audio mode, channel, ensemble |
 | Binary sensor | Firmware update available (diagnostic) |
 
-Entities you do not need can be disabled in the entity settings. The *Power*, *Mute*,
-*Volume* and *Volume +/-* entities are disabled by default because the media player already covers them.
+All entities are enabled by default. Entities you do not need can be disabled in the entity settings.
 
 There are no service actions, triggers or conditions: everything is an entity.
 

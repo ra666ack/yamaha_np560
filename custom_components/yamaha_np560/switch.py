@@ -30,9 +30,7 @@ async def async_setup_entry(
 
 
 class PowerSwitch(NetworkPlayerEntity, SwitchEntity):
-    """Disabled by default; the media player covers power."""
-
-    _attr_entity_registry_enabled_default = False
+    """Power on / standby."""
 
     _attr_translation_key = "power"
 
@@ -56,9 +54,7 @@ class PowerSwitch(NetworkPlayerEntity, SwitchEntity):
 
 
 class MuteSwitch(PowerRequiredMixin,NetworkPlayerEntity, SwitchEntity):
-    """Disabled by default; the media player covers mute."""
-
-    _attr_entity_registry_enabled_default = False
+    """Mute."""
 
     _attr_translation_key = "mute"
 
