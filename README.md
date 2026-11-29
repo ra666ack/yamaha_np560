@@ -1,4 +1,4 @@
-# Yamaha NP560 (CRX-N560D) for Home Assistant
+# Yamaha NP560 (CRX-N560D / MCR-N560) for Home Assistant
 
 Local control of the Yamaha CRX-N560D / NP560 network player over its XML remote-control
 API. No cloud account is needed; Home Assistant talks to the player on your network.
@@ -19,7 +19,7 @@ are looked up on the Internet, with a bundled fallback picture.
 
 ## Installation
 
-**HACS (custom repository):** HACS → Integrations → ⋮ → Custom repositories → add
+**Marketplace (custom repository):** Marketplace → ⋮ → Custom repositories → add
 `https://github.com/ra666ack/yamaha_np560` as *Integration* → install → restart Home Assistant.
 
 **Manual:** copy `custom_components/yamaha_np560` into your `config/custom_components/` folder
