@@ -22,7 +22,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 try:  # newer Home Assistant
-    from homeassistant.components.media_player.const import MediaPlayerDeviceClass
+    from homeassistant.components.media_player.const import (  # type: ignore[attr-defined,unused-ignore]
+        MediaPlayerDeviceClass,
+    )
 except ImportError:  # older Home Assistant keeps it in the package itself
     from homeassistant.components.media_player import (  # type: ignore[attr-defined,no-redef,unused-ignore]
         MediaPlayerDeviceClass,
