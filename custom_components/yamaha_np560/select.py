@@ -39,7 +39,7 @@ async def async_setup_entry(
     )
 
 
-class StandbyModeSelect(PowerRequiredMixin,NetworkPlayerEntity, SelectEntity):
+class StandbyModeSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
     _attr_translation_key = "standby_mode"
     _attr_entity_category = EntityCategory.CONFIG
     _attr_options = ["Normal", "Eco"]
@@ -50,7 +50,11 @@ class StandbyModeSelect(PowerRequiredMixin,NetworkPlayerEntity, SelectEntity):
     @property
     def current_option(self) -> str | None:
         mode = self._value("standby_mode")
-        return mode.capitalize() if mode and mode.capitalize() in self._attr_options else None
+        return (
+            mode.capitalize()
+            if mode and mode.capitalize() in self._attr_options
+            else None
+        )
 
     async def async_select_option(self, option: str) -> None:
         previous = self.current_option
@@ -100,7 +104,7 @@ class AutoPowerOffSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
         )
 
 
-class SleepTimerSelect(PowerRequiredMixin,NetworkPlayerEntity, SelectEntity):
+class SleepTimerSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
     _attr_translation_key = "sleep_timer"
     _attr_options = ["Off", "30 min", "60 min", "90 min", "120 min"]
 
@@ -204,7 +208,9 @@ class TunerPresetSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
         return (self._value("play") or {}).get("band")
 
     def _stored(self) -> dict[int, str]:
-        stored: dict[int, str] = (self._value("tuner_presets") or {}).get(self._band or "", {})
+        stored: dict[int, str] = (self._value("tuner_presets") or {}).get(
+            self._band or "", {}
+        )
         return stored
 
     def _slots(self) -> int:

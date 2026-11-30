@@ -19,6 +19,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import (
+    dab_block,
     format_frequency,
     ALARM_TIME_RE,
     PLAY_INFO_KINDS,
@@ -77,7 +78,9 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._presets: dict[str, dict[int, str]] = {}
         self._presets_read: dict[str, float] = {}
         self._preset_band: str | None = None
-        self._slots: dict[str, int] = {}  # preset slots per band as the player reports them
+        self._slots: dict[
+            str, int
+        ] = {}  # preset slots per band as the player reports them
         # Station names learned while a preset is tuned: {band: {number: {freq, name}}}.
         self._names: dict[str, dict[str, dict[str, str]]] = {}
         self._names_candidate: tuple[str, int, str] | None = None
@@ -131,7 +134,10 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return labels
 
     def _preset_data(self) -> dict[str, Any]:
-        return {"tuner_presets": self._preset_labels(), "tuner_preset_slots": self._slots}
+        return {
+            "tuner_presets": self._preset_labels(),
+            "tuner_preset_slots": self._slots,
+        }
 
     @staticmethod
     def _labelled(band: str, label: str, entry: dict[str, str] | None) -> str:
@@ -161,7 +167,12 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             label = ""  # no device list to compare with
         name = " ".join(str(play.get("meta", {}).get("station") or "").split())[:32]
         freq = play.get("freq_value")
-        if band not in ("FM", "DAB") or label is None or not name or play.get("tuned") is False:
+        if (
+            band not in ("FM", "DAB")
+            or label is None
+            or not name
+            or play.get("tuned") is False
+        ):
             self._names_candidate = None
             return
         match = re.search(r"\d+(?:\.\d+)?", label)
@@ -180,7 +191,7 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         entry = {"freq": label, "name": name}
         if band == "DAB" and freq is not None:
-            entry["tune"] = format_frequency("DAB", float(freq), "MHz", with_band=False)
+            entry["tune"] = dab_block(float(freq))
         if self._names.setdefault(band, {}).get(str(number)) != entry:
             self._names[band][str(number)] = entry
             self._names_store.async_delay_save(lambda: self._names, 5)
@@ -243,7 +254,9 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             else:
                 if mhz is not None:
                     play.update(
-                        freq_value=mhz, freq_unit="MHz", frequency=format_frequency("FM", mhz)
+                        freq_value=mhz,
+                        freq_unit="MHz",
+                        frequency=format_frequency("FM", mhz),
                     )
         if play.get("band"):
             self._learn_preset_name(play)  # after the authoritative frequency is in
@@ -299,9 +312,10 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if time.monotonic() - last < interval:
             return
         try:
-            self._presets[band], self._slots[band] = (
-                await self.api_client.async_get_tuner_preset_table(band)
-            )
+            (
+                self._presets[band],
+                self._slots[band],
+            ) = await self.api_client.async_get_tuner_preset_table(band)
         except NetworkPlayerApiError as err:
             _LOGGER.debug("Preset list read failed (%s): %s", band, err)
             return
@@ -420,7 +434,9 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
     @callback
-    def _apply_local(self, values: dict[str, Any], hold: float = OPTIMISTIC_HOLD) -> None:
+    def _apply_local(
+        self, values: dict[str, Any], hold: float = OPTIMISTIC_HOLD
+    ) -> None:
         """Apply optimistic values now. Keys like 'play.band' address the play dict."""
         expires = time.monotonic() + hold
         for key, value in values.items():
@@ -553,9 +569,9 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Preset up (+1) / down (-1) through the stored presets of the active band."""
         play = (self.data or {}).get("play") or {}
         band = play.get("band") or "FM"
-        stored = sorted(((self.data or {}).get("tuner_presets") or {}).get(band, {})) or list(
-            range(1, MAX_PRESETS + 1)
-        )
+        stored = sorted(
+            ((self.data or {}).get("tuner_presets") or {}).get(band, {})
+        ) or list(range(1, MAX_PRESETS + 1))
         try:
             current = int(str(play.get("preset")))
         except ValueError:

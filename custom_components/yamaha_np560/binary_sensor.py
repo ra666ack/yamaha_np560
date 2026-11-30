@@ -9,12 +9,10 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-try:  # newer Home Assistant versions
-    from homeassistant.components.binary_sensor.const import (  # type: ignore[import-not-found,unused-ignore]
-        BinarySensorDeviceClass,
-    )
-except ImportError:  # older versions export it from the package itself
-    from homeassistant.components.binary_sensor import (  # type: ignore[attr-defined,unused-ignore]
+try:  # newer Home Assistant
+    from homeassistant.components.binary_sensor.const import BinarySensorDeviceClass
+except ImportError:  # older Home Assistant keeps it in the package itself
+    from homeassistant.components.binary_sensor import (  # type: ignore[attr-defined,no-redef,unused-ignore]
         BinarySensorDeviceClass,
     )
 

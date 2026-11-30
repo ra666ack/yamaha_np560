@@ -172,7 +172,8 @@ class NetworkPlayerApiClient:
         root = await self._request(
             "GET",
             _build(
-                ("System", "Misc", "Update", "Yamaha_Network_Site", "Status"), "GetParam"
+                ("System", "Misc", "Update", "Yamaha_Network_Site", "Status"),
+                "GetParam",
             ),
         )
         status = _txt(root, ".//Status").lower()
@@ -285,12 +286,16 @@ class NetworkPlayerApiClient:
         }
         mac = (info.findtext("MAC_Address") or "").strip()
         if mac:
-            result["mac_address"] = ":".join(mac[i : i + 2] for i in range(0, len(mac), 2))
+            result["mac_address"] = ":".join(
+                mac[i : i + 2] for i in range(0, len(mac), 2)
+            )
         return result
 
     async def async_get_basic_status(self) -> dict[str, Any]:
         """Power, sleep, mute, input and volume."""
-        root = await self._request("GET", _build(("System", "Basic_Status"), "GetParam"))
+        root = await self._request(
+            "GET", _build(("System", "Basic_Status"), "GetParam")
+        )
         status: dict[str, Any] = {
             "power": None,
             "sleep": None,
@@ -317,12 +322,20 @@ class NetworkPlayerApiClient:
     async def async_get_sound(self) -> dict[str, Any]:
         """Equalizer, balance, enhancer and display dimmer."""
         return {
-            "eq_low": _to_int(await self._get_text("System", "Sound", "Equalizer", "Low")),
-            "eq_mid": _to_int(await self._get_text("System", "Sound", "Equalizer", "Mid")),
-            "eq_high": _to_int(await self._get_text("System", "Sound", "Equalizer", "High")),
+            "eq_low": _to_int(
+                await self._get_text("System", "Sound", "Equalizer", "Low")
+            ),
+            "eq_mid": _to_int(
+                await self._get_text("System", "Sound", "Equalizer", "Mid")
+            ),
+            "eq_high": _to_int(
+                await self._get_text("System", "Sound", "Equalizer", "High")
+            ),
             "balance": _to_int(await self._get_text("System", "Sound", "Balance")),
             "enhancer": _lower(await self._get_text("System", "Sound", "Enhancer")),
-            "dimmer": _to_int(await self._get_text("System", "Misc", "Display", "FL_Dimmer")),
+            "dimmer": _to_int(
+                await self._get_text("System", "Misc", "Display", "FL_Dimmer")
+            ),
         }
 
     async def async_get_settings(self) -> dict[str, Any]:
@@ -385,7 +398,9 @@ class NetworkPlayerApiClient:
     # --------------------------------------------------------------- setters
 
     async def set_power(self, state: bool) -> None:
-        await self._put(("System", "Power_Control", "Power"), "On" if state else "Standby")
+        await self._put(
+            ("System", "Power_Control", "Power"), "On" if state else "Standby"
+        )
 
     async def set_mute(self, state: bool) -> None:
         await self._put(("System", "Volume", "Mute"), "On" if state else "Off")
@@ -452,7 +467,9 @@ class NetworkPlayerApiClient:
     async def async_get_play_info(self, tag: str) -> dict[str, Any]:
         """Now-playing info. The tuner has its own tree, every other source uses Player."""
         if tag == "TUNER":
-            root = await self._request("GET", _build(("Tuner", "Play_Info"), "GetParam"))
+            root = await self._request(
+                "GET", _build(("Tuner", "Play_Info"), "GetParam")
+            )
             result = _empty_play()
             info = root.find(".//Play_Info")
             if info is not None:
@@ -541,13 +558,15 @@ class NetworkPlayerApiClient:
     async def set_tuner_preset(self, preset: int, band: str = "FM") -> None:
         band = (band or "FM").upper()
         await self._put(
-            (TUNER_CONTROL_TAG, "Play_Control", "Preset", band, "Preset_Sel"), int(preset)
+            (TUNER_CONTROL_TAG, "Play_Control", "Preset", band, "Preset_Sel"),
+            int(preset),
         )
 
     async def async_get_tuner_fm_frequency(self) -> float | None:
         """Current FM frequency in MHz (device reports 10 kHz units: 9850 -> 98.50)."""
         root = await self._request(
-            "GET", _build((TUNER_CONTROL_TAG, "Play_Control", "Tuning", "FM"), "GetParam")
+            "GET",
+            _build((TUNER_CONTROL_TAG, "Play_Control", "Tuning", "FM"), "GetParam"),
         )
         raw = _to_int(root.findtext(".//Freq"))
         return None if raw is None else raw / 100
@@ -564,7 +583,10 @@ class NetworkPlayerApiClient:
         band = band.upper()
         root = await self._request(
             "GET",
-            _build((TUNER_CONTROL_TAG, "Play_Control", "Preset", band, "Preset_Sel"), "GetParam"),
+            _build(
+                (TUNER_CONTROL_TAG, "Play_Control", "Preset", band, "Preset_Sel"),
+                "GetParam",
+            ),
         )
         number = _to_int(root.findtext(".//Preset_Sel"))
         return number if number else None
@@ -573,7 +595,9 @@ class NetworkPlayerApiClient:
         """Stored presets of ``band`` as {number: label}; empty slots are left out."""
         return (await self.async_get_tuner_preset_table(band))[0]
 
-    async def async_get_tuner_preset_table(self, band: str) -> tuple[dict[int, str], int]:
+    async def async_get_tuner_preset_table(
+        self, band: str
+    ) -> tuple[dict[int, str], int]:
         """Stored presets of ``band`` and the number of slots the player reports."""
         band = band.upper()
         root = await self._request(
@@ -623,7 +647,9 @@ class NetworkPlayerApiClient:
 
 _PRESET_TAG_RE = re.compile(r"(\d+)$")
 _PRESET_TEXT_RE = re.compile(r"^\s*(\d+)\s*[:.\-]\s*(.*)$")
-_EMPTY_PRESET = frozenset({"", "-", "--", "---", "not used", "empty", "no preset", "unused"})
+_EMPTY_PRESET = frozenset(
+    {"", "-", "--", "---", "not used", "empty", "no preset", "unused"}
+)
 
 
 def parse_presets(items: ET.Element) -> dict[int, str]:
@@ -671,6 +697,53 @@ def _asserted(node: ET.Element | None, path: str) -> bool | None:
     if not value:
         return None
     return value in ("assert", "on", "true", "1")
+
+
+_DAB_BLOCKS: dict[int, str] = {
+    174928: "5A",
+    176640: "5B",
+    178352: "5C",
+    180064: "5D",
+    181936: "6A",
+    183648: "6B",
+    185360: "6C",
+    187072: "6D",
+    188928: "7A",
+    190640: "7B",
+    192352: "7C",
+    194064: "7D",
+    195936: "8A",
+    197648: "8B",
+    199360: "8C",
+    201072: "8D",
+    202928: "9A",
+    204640: "9B",
+    206352: "9C",
+    208064: "9D",
+    209936: "10A",
+    211648: "10B",
+    213360: "10C",
+    215072: "10D",
+    216928: "11A",
+    218640: "11B",
+    220352: "11C",
+    222064: "11D",
+    223936: "12A",
+    225648: "12B",
+    227360: "12C",
+    229072: "12D",
+    230784: "13A",
+    232496: "13B",
+    234208: "13C",
+    235776: "13D",
+    237488: "13E",
+    239200: "13F",
+}
+
+
+def dab_block(mhz: float) -> str:
+    """DAB channel block for a frequency in MHz (174.928 -> '5A'); else 'x.xxx MHz'."""
+    return _DAB_BLOCKS.get(round(mhz * 1000), f"{mhz:.3f} MHz")
 
 
 def format_frequency(
@@ -759,7 +832,9 @@ def _parse_tuner(info: ET.Element, result: dict[str, Any]) -> None:
         result["frequency"] = format_frequency(
             result["band"], result["freq_value"], result["freq_unit"]
         )
-    result["playback"] = "play" if result["tuned"] else "stop" if result["tuned"] is False else None
+    result["playback"] = (
+        "play" if result["tuned"] else "stop" if result["tuned"] is False else None
+    )
     result["raw"] = _leaf_tags(info)
     _LOGGER.debug("Tuner play info: %s", result["raw"])
 
@@ -776,7 +851,11 @@ def _parse_player(
     for node in info.iter():
         text = (node.text or "").strip()
         name = node.tag.lower()
-        if len(node) or not text or any(w in name for w in ("number", "total", "time", "url")):
+        if (
+            len(node)
+            or not text
+            or any(w in name for w in ("number", "total", "time", "url"))
+        ):
             continue
         if "artist" in name:
             meta.setdefault("artist", text)
@@ -807,7 +886,9 @@ def _parse_player(
         result["repeat"] = repeat
     art_format = _txt(info, "Album_ART/Format").upper()
     # "YMF" is the player's own encrypted picture format: nothing can display it.
-    if (url := _txt(info, "Album_ART/URL") or _txt(info, ".//URL")) and art_format != "YMF":
+    if (
+        url := _txt(info, "Album_ART/URL") or _txt(info, ".//URL")
+    ) and art_format != "YMF":
         result["art_url"] = f"http://{host}{url}" if url.startswith("/") else url
     result["raw"] = _leaf_tags(info)
     _LOGGER.debug("Player play info: %s", result["raw"])

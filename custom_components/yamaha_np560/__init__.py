@@ -41,11 +41,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: YamahaNP560ConfigEntry) 
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: YamahaNP560ConfigEntry) -> bool:
+async def async_unload_entry(
+    hass: HomeAssistant, entry: YamahaNP560ConfigEntry
+) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
-async def async_remove_entry(hass: HomeAssistant, entry: YamahaNP560ConfigEntry) -> None:
+async def async_remove_entry(
+    hass: HomeAssistant, entry: YamahaNP560ConfigEntry
+) -> None:
     """Delete the station names learned for this entry."""
     await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.preset_names").async_remove()

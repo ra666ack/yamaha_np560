@@ -11,7 +11,6 @@ from homeassistant.components.media_player import MediaPlayerEntity
 from homeassistant.components.media_player.browse_media import BrowseMedia
 from homeassistant.components.media_player.const import (
     MediaClass,
-    MediaPlayerDeviceClass,
     MediaPlayerEntityFeature as Feature,
     MediaPlayerState,
     MediaType,
@@ -21,6 +20,13 @@ from homeassistant.components.media_player.errors import BrowseError
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+try:  # newer Home Assistant
+    from homeassistant.components.media_player.const import MediaPlayerDeviceClass
+except ImportError:  # older Home Assistant keeps it in the package itself
+    from homeassistant.components.media_player import (  # type: ignore[attr-defined,no-redef,unused-ignore]
+        MediaPlayerDeviceClass,
+    )
 
 from .api import source_kind, source_tag
 from .artwork import DEFAULT_KEY, default_image, make_square

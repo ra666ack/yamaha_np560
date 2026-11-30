@@ -155,10 +155,10 @@ async def test_dab_presets_learned_when_player_lists_none(
     preset = "select.living_room_tuner_preset"
     await refresh(hass, integration)
     state = hass.states.get(preset)
-    assert state.state == "2: BBC R2 (174.928 MHz)"
-    assert state.attributes["options"] == ["1: (empty)", "2: BBC R2 (174.928 MHz)"]
+    assert state.state == "2: BBC R2 (5A)"
+    assert state.attributes["options"] == ["1: (empty)", "2: BBC R2 (5A)"]
     assert integration.runtime_data._names == {
-        "DAB": {"2": {"freq": "", "name": "BBC R2", "tune": "174.928 MHz"}}
+        "DAB": {"2": {"freq": "", "name": "BBC R2", "tune": "5A"}}
     }
 
 
@@ -205,7 +205,7 @@ async def test_preset_station_name_learned_dab(
     await refresh(hass, integration)
     assert hass.states.get(preset).state == "2: ID110"
     await refresh(hass, integration)
-    assert hass.states.get(preset).state == "2: BBC R2 (174.928 MHz)"
+    assert hass.states.get(preset).state == "2: BBC R2 (5A)"
 
 
 async def test_preset_station_name_dab_other_frequency(
@@ -231,7 +231,7 @@ async def test_preset_station_name_not_repeated_in_label(
     tuner(device, fd.DAB_PLAY, "DAB")
     for _ in range(3):
         await refresh(hass, integration)
-    assert hass.states.get("select.living_room_tuner_preset").state == "2: BBC R2 (174.928 MHz)"
+    assert hass.states.get("select.living_room_tuner_preset").state == "2: BBC R2 (5A)"
 
 
 async def test_preset_station_name_needs_matching_frequency(
