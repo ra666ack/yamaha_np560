@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.4 - 2026-11-30
+
+### Fixed
+- The Tuner Preset select (and the browser's preset list) is no longer empty on DAB. The player returns 30 empty DAB preset slots, so the presets are now collected while you tune them: each DAB preset you select appears in the list with its station name and is remembered across restarts. Presets are also read again right after a band change, and an empty list is retried after 10 s instead of 60 s.
+- The Tuner Preset select always offers every preset slot the player has (30 on DAB), empty ones as "5: (empty)", so it stays available when nothing is stored yet. Choosing an empty slot does nothing.
+
+### Added
+- FM and DAB presets show the station name when it is known: "3: Bayern 3 (98.50 MHz)" for FM and "1: Bayern 3 (174.928 MHz)" for DAB (instead of "1: ID110") in the Tuner Preset select and in the media browser. The name (FM: RDS, DAB: service label) is learned while a preset is tuned, remembered across restarts, and only used while the preset still holds the same entry. Presets without a known name keep the device's own label ("3: 98.50 MHz", "1: ID110").
+
 ## 1.0.3 - 2026-11-29
 
 ### Fixed

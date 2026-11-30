@@ -188,8 +188,11 @@ class InputSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
         await self.coordinator.async_select_input(option)
 
 
+EMPTY_PRESET_LABEL = "(empty)"
+
+
 class TunerPresetSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
-    """Stored tuner presets of the active band (empty slots are not offered)."""
+    """Preset slots of the active band; empty slots are offered as \"(empty)\"."""
 
     _attr_translation_key = "tuner_preset"
 
@@ -204,17 +207,25 @@ class TunerPresetSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
         stored: dict[int, str] = (self._value("tuner_presets") or {}).get(self._band or "", {})
         return stored
 
+    def _slots(self) -> int:
+        slots: int = (self._value("tuner_preset_slots") or {}).get(self._band or "", 0)
+        return max(slots, max(self._stored(), default=0))
+
     @property
     def available(self) -> bool:
         return (
             super().available
             and source_kind(self._value("input")) == "tuner"
-            and bool(self._stored())
+            and self._slots() > 0
         )
+
+    def _option(self, number: int) -> str:
+        return f"{number}: {self._stored().get(number, EMPTY_PRESET_LABEL)}"
 
     @property
     def options(self) -> list[str]:
-        return [f"{n}: {label}" for n, label in sorted(self._stored().items())]
+        """Every slot the player has, empty ones included."""
+        return [self._option(n) for n in range(1, self._slots() + 1)]
 
     @property
     def current_option(self) -> str | None:
@@ -222,10 +233,11 @@ class TunerPresetSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
             number = int(str((self._value("play") or {}).get("preset")))
         except ValueError:
             return None
-        label = self._stored().get(number)
-        return None if label is None else f"{number}: {label}"
+        return self._option(number) if 1 <= number <= self._slots() else None
 
     async def async_select_option(self, option: str) -> None:
+        if option.split(":", 1)[-1].strip() == EMPTY_PRESET_LABEL:
+            return  # an empty slot holds no station: nothing to tune
         try:
             number = int(option.split(":", 1)[0])
         except ValueError as err:

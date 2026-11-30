@@ -12,6 +12,7 @@ SCAN_INTERVAL_PLAYING = timedelta(seconds=3)  # while something is playing
 SCAN_INTERVAL_OFF = timedelta(seconds=30)
 # Sound / settings / timer values change rarely; re-read them this often (seconds).
 SLOW_POLL_INTERVAL = 60
+PRESET_EMPTY_RETRY = 10  # seconds before an empty preset list is read again
 
 # Protocol details taken from the original implementation. If a command is ignored
 # by your device, these are the first things to adjust.

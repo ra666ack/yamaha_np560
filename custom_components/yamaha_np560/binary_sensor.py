@@ -5,10 +5,18 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
-from homeassistant.components.binary_sensor.const import BinarySensorDeviceClass
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+try:  # newer Home Assistant versions
+    from homeassistant.components.binary_sensor.const import (  # type: ignore[import-not-found,unused-ignore]
+        BinarySensorDeviceClass,
+    )
+except ImportError:  # older versions export it from the package itself
+    from homeassistant.components.binary_sensor import (  # type: ignore[attr-defined,unused-ignore]
+        BinarySensorDeviceClass,
+    )
 
 from .coordinator import NetworkPlayerDataUpdateCoordinator, YamahaNP560ConfigEntry
 from .entity import NetworkPlayerEntity

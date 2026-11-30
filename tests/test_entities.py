@@ -114,7 +114,7 @@ async def test_select_tuner_band_and_presets(hass: HomeAssistant, integration, d
     preset = "select.living_room_tuner_preset"
     state = hass.states.get(preset)
     assert state.state == "3: 98.50 MHz"
-    assert state.attributes["options"] == ["1: 95.40 MHz", "3: 98.50 MHz"]
+    assert state.attributes["options"] == ["1: 95.40 MHz", "2: (empty)", "3: 98.50 MHz"]
 
     await act(hass, SELECT, SERVICE_SELECT_OPTION, preset, **{ATTR_OPTION: "1: 95.40 MHz"})
     assert device.state["preset"] == 1
@@ -123,6 +123,126 @@ async def test_select_tuner_band_and_presets(hass: HomeAssistant, integration, d
 
     await act(hass, SELECT, SERVICE_SELECT_OPTION, band, **{ATTR_OPTION: "DAB"})
     assert device.state["band"] == "DAB"
+
+
+async def test_preset_station_name_learned(hass: HomeAssistant, integration, device) -> None:
+    preset = "select.living_room_tuner_preset"
+    tuner(device)
+    await refresh(hass, integration)
+    # one sighting is not enough: RDS names arrive piece by piece
+    assert hass.states.get(preset).state == "3: 98.50 MHz"
+    await refresh(hass, integration)
+    state = hass.states.get(preset)
+    assert state.state == "3: RADIO X (98.50 MHz)"
+    assert state.attributes["options"] == [
+        "1: 95.40 MHz", "2: (empty)", "3: RADIO X (98.50 MHz)"
+    ]
+    assert integration.runtime_data._names == {"FM": {"3": {"freq": "98.50 MHz", "name": "RADIO X"}}}
+
+    # the preset now holds another frequency: the old name must not stick to it
+    integration.runtime_data._presets["FM"][3] = "101.30 MHz"
+    assert integration.runtime_data._preset_labels()["FM"][3] == "101.30 MHz"
+
+
+async def test_dab_presets_learned_when_player_lists_none(
+    hass: HomeAssistant, integration, device, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The player answers with empty DAB slots: presets are learned while tuned."""
+    monkeypatch.setattr(
+        fd, "PRESETS_DAB", "<DAB><Preset_Sel_Item><Item_1></Item_1><Item_2></Item_2></Preset_Sel_Item></DAB>"
+    )
+    tuner(device, fd.DAB_PLAY, "DAB")
+    preset = "select.living_room_tuner_preset"
+    await refresh(hass, integration)
+    state = hass.states.get(preset)
+    assert state.state == "2: BBC R2 (174.928 MHz)"
+    assert state.attributes["options"] == ["1: (empty)", "2: BBC R2 (174.928 MHz)"]
+    assert integration.runtime_data._names == {
+        "DAB": {"2": {"freq": "", "name": "BBC R2", "tune": "174.928 MHz"}}
+    }
+
+
+async def test_preset_select_offers_empty_slots(
+    hass: HomeAssistant, integration, device, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing stored at all: the select is still there and every slot is listed."""
+    monkeypatch.setattr(
+        fd, "PRESETS_DAB", "<DAB>" + "<Preset_Sel_Item>"
+        + "".join(f"<Item_{n}></Item_{n}>" for n in range(1, 31)) + "</Preset_Sel_Item></DAB>",
+    )
+    tuner(device, fd.DAB_PLAY, "DAB")
+    device.state["preset"] = 7  # a slot the player lists as empty
+    await refresh(hass, integration)
+    preset = "select.living_room_tuner_preset"
+    state = hass.states.get(preset)
+    assert state.state != STATE_UNAVAILABLE
+    assert len(state.attributes["options"]) == 30
+    assert state.attributes["options"][4] == "5: (empty)"
+    n = len(device.puts)
+    await act(hass, SELECT, SERVICE_SELECT_OPTION, preset, **{ATTR_OPTION: "5: (empty)"})
+    assert len(device.puts) == n and device.state["preset"] == 7  # nothing sent
+
+
+async def test_presets_read_when_band_changes(hass: HomeAssistant, integration, device) -> None:
+    tuner(device)
+    await refresh(hass, integration)
+    reads = [k for c, k in device.requests if k[-1] == "Preset_Sel_Item"]
+    tuner(device, fd.DAB_PLAY, "DAB")
+    await refresh(hass, integration)
+    after = [k for c, k in device.requests if k[-1] == "Preset_Sel_Item"]
+    assert len(after) == len(reads) + 1 and after[-1][3] == "DAB"
+
+
+async def test_preset_station_name_learned_dab(
+    hass: HomeAssistant, integration, device, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        fd, "PRESETS_DAB",
+        "<DAB><Preset_Sel_Item><Item_2>2 : ID110</Item_2></Preset_Sel_Item></DAB>",
+    )
+    tuner(device, fd.DAB_PLAY, "DAB")
+    preset = "select.living_room_tuner_preset"
+    await refresh(hass, integration)
+    assert hass.states.get(preset).state == "2: ID110"
+    await refresh(hass, integration)
+    assert hass.states.get(preset).state == "2: BBC R2 (174.928 MHz)"
+
+
+async def test_preset_station_name_dab_other_frequency(
+    hass: HomeAssistant, integration, device, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        fd, "PRESETS_DAB",
+        "<DAB><Preset_Sel_Item><Item_2>2 : DAB 178.35 MHz</Item_2></Preset_Sel_Item></DAB>",
+    )
+    tuner(device, fd.DAB_PLAY, "DAB")
+    for _ in range(3):
+        await refresh(hass, integration)
+    assert integration.runtime_data._names == {}
+
+
+async def test_preset_station_name_not_repeated_in_label(
+    hass: HomeAssistant, integration, device, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        fd, "PRESETS_DAB",
+        "<DAB><Preset_Sel_Item><Item_2>2 : DAB BBC R2</Item_2></Preset_Sel_Item></DAB>",
+    )
+    tuner(device, fd.DAB_PLAY, "DAB")
+    for _ in range(3):
+        await refresh(hass, integration)
+    assert hass.states.get("select.living_room_tuner_preset").state == "2: BBC R2 (174.928 MHz)"
+
+
+async def test_preset_station_name_needs_matching_frequency(
+    hass: HomeAssistant, integration, device
+) -> None:
+    tuner(device)
+    device.state["fm_freq"] = 9640  # tuned away from preset 3 (98.50 MHz)
+    for _ in range(3):
+        await refresh(hass, integration)
+    assert integration.runtime_data._names == {}
+    assert hass.states.get("select.living_room_tuner_preset").state == "3: 98.50 MHz"
 
 
 async def test_preset_select_invalid_option_direct(hass: HomeAssistant, integration, device) -> None:

@@ -571,6 +571,10 @@ class NetworkPlayerApiClient:
 
     async def async_get_tuner_presets(self, band: str) -> dict[int, str]:
         """Stored presets of ``band`` as {number: label}; empty slots are left out."""
+        return (await self.async_get_tuner_preset_table(band))[0]
+
+    async def async_get_tuner_preset_table(self, band: str) -> tuple[dict[int, str], int]:
+        """Stored presets of ``band`` and the number of slots the player reports."""
         band = band.upper()
         root = await self._request(
             "GET",
@@ -580,7 +584,9 @@ class NetworkPlayerApiClient:
             ),
         )
         items = root.find(f".//{band}/Preset_Sel_Item")
-        return parse_presets(items) if items is not None else {}
+        if items is None:
+            return {}, 0
+        return parse_presets(items), min(len(items), MAX_PRESETS)
 
     async def async_get_tuner_band(self) -> str | None:
         """Active tuner band ('FM' / 'DAB' / 'AM')."""

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from collections.abc import Awaitable
 from typing import Any
@@ -13,6 +14,7 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -32,6 +34,7 @@ from .const import (
     SCAN_INTERVAL_OFF,
     SCAN_INTERVAL_ON,
     SCAN_INTERVAL_PLAYING,
+    PRESET_EMPTY_RETRY,
     SLOW_POLL_INTERVAL,
 )
 
@@ -73,6 +76,14 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_power: str | None = None
         self._presets: dict[str, dict[int, str]] = {}
         self._presets_read: dict[str, float] = {}
+        self._preset_band: str | None = None
+        self._slots: dict[str, int] = {}  # preset slots per band as the player reports them
+        # Station names learned while a preset is tuned: {band: {number: {freq, name}}}.
+        self._names: dict[str, dict[str, dict[str, str]]] = {}
+        self._names_candidate: tuple[str, int, str] | None = None
+        self._names_store: Store[dict[str, Any]] = Store(
+            hass, 1, f"{DOMAIN}.{entry.entry_id}.preset_names"
+        )
         self._art_pending: set[tuple[str, str]] = set()
         self._static: dict[str, Any] = {}
         self._slow: dict[str, Any] = {}
@@ -83,6 +94,96 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_slow = float("-inf")
         # Set by the browser while it walks the device's list menus.
         self.browser_active = False
+
+    # ---------------------------------------------------------- preset names
+
+    async def async_load_names(self) -> None:
+        """Load the station names learned in earlier sessions."""
+        stored = await self._names_store.async_load()
+        if isinstance(stored, dict):
+            self._names = stored
+
+    async def async_remove_names(self) -> None:
+        await self._names_store.async_remove()
+
+    def _preset_labels(self) -> dict[str, dict[int, str]]:
+        """Stored presets as shown to the user: 'Station (98.50 MHz)' once the name is known.
+
+        A name only counts while the preset still holds the frequency it was learned
+        for; without a name the device's own label (the frequency) is kept.
+        """
+        labels: dict[str, dict[int, str]] = {}
+        for band, presets in self._presets.items():
+            known = self._names.get(band, {})
+            if band == "DAB" and not presets:
+                # The player lists no DAB presets (30 empty slots): offer the ones
+                # that were learned while they were tuned.
+                labels[band] = {
+                    int(number): self._labelled(band, "", entry)
+                    for number, entry in known.items()
+                    if number.isdigit() and entry.get("freq") == ""
+                }
+                continue
+            labels[band] = {
+                number: self._labelled(band, label, known.get(str(number)))
+                for number, label in presets.items()
+            }
+        return labels
+
+    def _preset_data(self) -> dict[str, Any]:
+        return {"tuner_presets": self._preset_labels(), "tuner_preset_slots": self._slots}
+
+    @staticmethod
+    def _labelled(band: str, label: str, entry: dict[str, str] | None) -> str:
+        """Label of one preset: the learned name where it is still valid."""
+        if not entry or entry.get("freq") != label:
+            return label
+        name = entry["name"]
+        if band == "DAB":  # the device label is an opaque ID (e.g. 'ID110')
+            return f"{name} ({entry['tune']})" if entry.get("tune") else name
+        return label if name.lower() in label.lower() else f"{name} ({label})"
+
+    def _learn_preset_name(self, play: dict[str, Any]) -> None:
+        """Remember the station name (FM: RDS, DAB: service label) of the tuned preset.
+
+        An FM name is only stored after it was seen twice in a row, because RDS names
+        arrive piece by piece. Where the player lists no DAB presets, the tuned DAB
+        preset is added to the list at once.
+        """
+        band = str(play.get("band"))
+        try:
+            number = int(str(play.get("preset")))
+        except ValueError:
+            return
+        label = self._presets.get(band, {}).get(number)
+        unlisted = band == "DAB" and not self._presets.get(band)
+        if unlisted:
+            label = ""  # no device list to compare with
+        name = " ".join(str(play.get("meta", {}).get("station") or "").split())[:32]
+        freq = play.get("freq_value")
+        if band not in ("FM", "DAB") or label is None or not name or play.get("tuned") is False:
+            self._names_candidate = None
+            return
+        match = re.search(r"\d+(?:\.\d+)?", label)
+        # A frequency in the label has to be the one that is tuned (a station tuned by
+        # hand is no preset); FM labels always carry one, DAB labels may not.
+        if (match is None and band == "FM") or (
+            match is not None
+            and "." in match.group()
+            and (freq is None or abs(float(match.group()) - float(freq)) > 0.011)
+        ):
+            self._names_candidate = None
+            return
+        candidate = (band, number, name)
+        if candidate != self._names_candidate and not unlisted:
+            self._names_candidate = candidate  # service labels are stable: no wait
+            return
+        entry = {"freq": label, "name": name}
+        if band == "DAB" and freq is not None:
+            entry["tune"] = format_frequency("DAB", float(freq), "MHz", with_band=False)
+        if self._names.setdefault(band, {}).get(str(number)) != entry:
+            self._names[band][str(number)] = entry
+            self._names_store.async_delay_save(lambda: self._names, 5)
 
     # -------------------------------------------------------------- polling
 
@@ -107,7 +208,7 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             **self._slow,
             **basic,
             "play": play,
-            "tuner_presets": self._presets,
+            **self._preset_data(),
         }
         return self._overlay(self._raw)
 
@@ -144,6 +245,8 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     play.update(
                         freq_value=mhz, freq_unit="MHz", frequency=format_frequency("FM", mhz)
                     )
+        if play.get("band"):
+            self._learn_preset_name(play)  # after the authoritative frequency is in
         self._apply_artwork(play, source_kind(input_id))
         return play
 
@@ -187,10 +290,18 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_update_presets(self, band: str) -> None:
         """Read the stored presets of ``band`` (cached, re-read every SLOW_POLL_INTERVAL)."""
         last = self._presets_read.get(band, float("-inf"))
-        if time.monotonic() - last < SLOW_POLL_INTERVAL:
+        # An empty list is read again soon: the player may answer with no presets
+        # right after the band was switched (e.g. to DAB) and fill them in later.
+        interval = SLOW_POLL_INTERVAL if self._presets.get(band) else PRESET_EMPTY_RETRY
+        if band != self._preset_band:
+            self._preset_band = band
+            last = float("-inf")  # band just changed: read its presets now
+        if time.monotonic() - last < interval:
             return
         try:
-            self._presets[band] = await self.api_client.async_get_tuner_presets(band)
+            self._presets[band], self._slots[band] = (
+                await self.api_client.async_get_tuner_preset_table(band)
+            )
         except NetworkPlayerApiError as err:
             _LOGGER.debug("Preset list read failed (%s): %s", band, err)
             return
@@ -350,13 +461,13 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 play = await self._async_fetch_play(basic)
                 self._set_interval(basic, play)
                 self.async_set_updated_data(
-                    {**self._raw, **basic, "play": play, "tuner_presets": self._presets}
+                    {**self._raw, **basic, "play": play, **self._preset_data()}
                 )
                 return
             if section == "play":
                 play = await self._async_fetch_play(self._raw)
                 self.async_set_updated_data(
-                    {**self._raw, "play": play, "tuner_presets": self._presets}
+                    {**self._raw, "play": play, **self._preset_data()}
                 )
                 return
             fetch = {

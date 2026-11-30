@@ -57,7 +57,7 @@ confirms it. The firmware status is read once at start-up.
 |----------|----------|
 | Media player | Power, volume, mute, source (Net Radio, Server, USB, CD, AirPlay, Spotify, Aux/Digital, *Tuner FM*, *Tuner DAB*), play/pause/stop/next/previous, shuffle, repeat, browse & play, tuner presets and scan, cover art |
 | Number | FM frequency, equalizer low/mid/high, balance, display dimmer, alarm volume, volume |
-| Select | Input (unavailable in standby), tuner band, tuner preset (stored presets only), repeat, standby mode, auto power off, sleep timer, alarm repeat |
+| Select | Input (unavailable in standby), tuner band, tuner preset (stored presets only; FM and DAB presets show the station name once it has been tuned), repeat, standby mode, auto power off, sleep timer, alarm repeat |
 | Switch | Enhancer, shuffle, alarm, *Auto clock update*, power, mute |
 | Time | Alarm time |
 | Button | Play, pause, stop, previous, next, rewind, fast forward, tuner search up/down, clock update, CD tray, volume +/- |
