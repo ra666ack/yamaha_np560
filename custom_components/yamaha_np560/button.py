@@ -69,17 +69,15 @@ class CdTrayButton(NetworkPlayerEntity, ButtonEntity):
 class _VolumeStepButton(PowerRequiredMixin, NetworkPlayerEntity, ButtonEntity):
     """Volume step."""
 
-    _direction: str
+    _direction: int
 
     async def async_press(self) -> None:
-        await self.coordinator.async_command(
-            self.api.step_volume(self._direction), refresh="basic"
-        )
+        await self.coordinator.async_change_volume(self._direction)
 
 
 class VolumePlusButton(_VolumeStepButton):
     _attr_translation_key = "volume_plus"
-    _direction = "Up"
+    _direction = 1
 
     def __init__(self, coordinator: NetworkPlayerDataUpdateCoordinator) -> None:
         super().__init__(coordinator, "vol_plus")
@@ -87,7 +85,7 @@ class VolumePlusButton(_VolumeStepButton):
 
 class VolumeMinusButton(_VolumeStepButton):
     _attr_translation_key = "volume_minus"
-    _direction = "Down"
+    _direction = -1
 
     def __init__(self, coordinator: NetworkPlayerDataUpdateCoordinator) -> None:
         super().__init__(coordinator, "vol_minus")

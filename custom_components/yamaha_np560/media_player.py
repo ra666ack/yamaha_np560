@@ -284,15 +284,13 @@ class NetworkPlayerMediaPlayer(NetworkPlayerEntity, MediaPlayerEntity):
 
     async def async_set_volume_level(self, volume: float) -> None:
         device_value = round(volume * self.coordinator.volume_max)
-        await self.coordinator.async_command(
-            self.api.set_volume(device_value), refresh="basic", volume=device_value
-        )
+        await self.coordinator.async_set_volume(device_value)
 
     async def async_volume_up(self) -> None:
-        await self.coordinator.async_command(self.api.step_volume("Up"), refresh="basic")
+        await self.coordinator.async_change_volume(1)
 
     async def async_volume_down(self) -> None:
-        await self.coordinator.async_command(self.api.step_volume("Down"), refresh="basic")
+        await self.coordinator.async_change_volume(-1)
 
     async def async_mute_volume(self, mute: bool) -> None:
         await self.coordinator.async_command(

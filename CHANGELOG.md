@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5 - 2026-12-01
+
+### Changed
+- Volume changes are smooth: a jump (slider, volume_set, big moves) is sent one increment at a time (100 ms apart) instead of one leap. It does not block: the first step is sent at once and the rest runs in the background. A new volume, or a Volume +/- press, while a change is under way just moves the target, so you can change your mind at any time. Volume +/- and the media player's volume up/down now step relative to where the volume is heading (and accumulate when pressed quickly).
+- DAB presets shown with the DAB channel (for example "1: Bayern 3 (5A)"), also for names stored by an earlier test version.
+
 ## 1.0.4 - 2026-11-30
 
 ### Fixed

@@ -13,6 +13,7 @@ SCAN_INTERVAL_OFF = timedelta(seconds=30)
 # Sound / settings / timer values change rarely; re-read them this often (seconds).
 SLOW_POLL_INTERVAL = 60
 PRESET_EMPTY_RETRY = 10  # seconds before an empty preset list is read again
+VOLUME_STEP_DELAY = 0.1  # seconds between two increments of a smooth volume change
 
 # Protocol details taken from the original implementation. If a command is ignored
 # by your device, these are the first things to adjust.

@@ -37,6 +37,7 @@ from .const import (
     SCAN_INTERVAL_PLAYING,
     PRESET_EMPTY_RETRY,
     SLOW_POLL_INTERVAL,
+    VOLUME_STEP_DELAY,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -88,6 +89,10 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass, 1, f"{DOMAIN}.{entry.entry_id}.preset_names"
         )
         self._art_pending: set[tuple[str, str]] = set()
+        # Smooth volume change: the level we last sent and the one we are heading to.
+        self._volume_now: int | None = None
+        self._volume_target: int | None = None
+        self._volume_busy = False
         self._static: dict[str, Any] = {}
         self._slow: dict[str, Any] = {}
         # Last data as read from the device, without optimistic values. Every
@@ -146,7 +151,10 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return label
         name = entry["name"]
         if band == "DAB":  # the device label is an opaque ID (e.g. 'ID110')
-            return f"{name} ({entry['tune']})" if entry.get("tune") else name
+            tune = entry.get("tune", "")
+            if tune.endswith(" MHz") and tune[:-4].replace(".", "", 1).isdigit():
+                tune = dab_block(float(tune[:-4]))  # stored by an earlier test version
+            return f"{name} ({tune})" if tune else name
         return label if name.lower() in label.lower() else f"{name} ({label})"
 
     def _learn_preset_name(self, play: dict[str, Any]) -> None:
@@ -404,6 +412,91 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self._async_refresh_section(refresh)
         except HomeAssistantError as err:
             _LOGGER.debug("Read-back after command failed: %s", err)
+
+    # --------------------------------------------------------------- volume
+
+    @property
+    def volume_step(self) -> int:
+        return max(1, self.get_range("volume", (0, DEFAULT_VOLUME_MAX, 1))[2])
+
+    def volume_goal(self) -> int | None:
+        """Where the volume is heading (or stands): the base for relative changes."""
+        if self._volume_busy and self._volume_target is not None:
+            return self._volume_target
+        volume: int | None = (self.data or {}).get("volume")
+        return volume
+
+    async def async_change_volume(self, direction: int) -> None:
+        """One volume step up (+1) or down (-1), added to a change that is under way."""
+        goal = self.volume_goal()
+        if goal is None:
+            await self.async_command(
+                self.api_client.step_volume("Up" if direction > 0 else "Down"),
+                refresh="basic",
+            )
+            return
+        await self.async_set_volume(goal + direction * self.volume_step)
+
+    async def async_set_volume(self, target: int) -> None:
+        """Move the volume to ``target`` in small steps, without blocking the caller.
+
+        The first step is sent right away (so a failure reaches the caller); the rest
+        runs in the background, VOLUME_STEP_DELAY apart. A new call while a change is
+        under way only moves the target, and the running change follows it.
+        """
+        low, high, _ = self.get_range("volume", (0, DEFAULT_VOLUME_MAX, 1))
+        self._volume_target = max(low, min(high, int(target)))
+        if self._volume_busy:
+            return
+        current = (self.data or {}).get("volume")
+        self._volume_now = current if isinstance(current, int) else None
+        self._volume_busy = True
+        try:
+            done = await self._async_volume_step()
+        except BaseException:
+            self._volume_busy = False
+            raise
+        if done:
+            self._volume_busy = False
+            await self._async_volume_readback()
+            return
+        self.config_entry.async_create_background_task(
+            self.hass, self._async_volume_ramp(), f"{DOMAIN}_volume_ramp"
+        )
+
+    async def _async_volume_step(self) -> bool:
+        """Send the next step; True when the target is reached."""
+        target = self._volume_target
+        now = self._volume_now
+        if target is None or target == now:
+            return True
+        if now is None:  # level unknown: no steps possible
+            nxt = target
+        else:
+            unit = self.volume_step
+            move = min(abs(target - now), unit)  # always one increment at a time
+            nxt = now + move if target > now else now - move
+        await self.async_command(self.api_client.set_volume(nxt), volume=nxt)
+        self._volume_now = nxt
+        return nxt == self._volume_target
+
+    async def _async_volume_ramp(self) -> None:
+        try:
+            while True:
+                await asyncio.sleep(VOLUME_STEP_DELAY)
+                if await self._async_volume_step():
+                    break
+        except HomeAssistantError as err:
+            _LOGGER.warning("Volume change stopped: %s", err)
+        finally:
+            self._volume_busy = False
+        await self._async_volume_readback()
+
+    async def _async_volume_readback(self) -> None:
+        try:
+            await self._async_refresh_section("basic")
+        except HomeAssistantError as err:
+            _LOGGER.debug("Read-back after volume change failed: %s", err)
 
     async def async_set_alarm(
         self,

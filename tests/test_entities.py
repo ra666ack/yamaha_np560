@@ -486,7 +486,7 @@ async def test_buttons_misc(hass: HomeAssistant, everything, device) -> None:
     await act(hass, BUTTON, SERVICE_PRESS, "button.living_room_volume_plus")
     await act(hass, BUTTON, SERVICE_PRESS, "button.living_room_volume_minus")
     values = [v for k, v in device.puts if k == ("System", "Volume", "Lvl")]
-    assert values == ["Up", "Down"]
+    assert values == ["21", "20"]  # one step up from 20, then one down
 
 
 async def test_clock_button_in_standby(hass: HomeAssistant, integration, device) -> None:
@@ -537,3 +537,68 @@ async def test_integration_disabled_entities_are_enabled(hass: HomeAssistant, in
     await hass.async_block_till_done()
     assert registry.async_get(power).disabled_by is None
     assert registry.async_get(mute).disabled_by is er.RegistryEntryDisabler.USER
+
+
+def volume_puts(device) -> list[int]:
+    return [int(v) for k, v in device.puts if k == ("System", "Volume", "Lvl")]
+
+
+async def test_volume_changes_in_steps(hass: HomeAssistant, everything, device) -> None:
+    entity = "number.living_room_volume"
+    await act(hass, NUMBER, NUMBER_SET, entity, **{ATTR_VALUE: 100})  # 20 -> 60
+    values = volume_puts(device)
+    assert values[-1] == 60 and len(values) == 40
+    assert values == sorted(values) and all(b - a == 1 for a, b in zip([20] + values, values))
+    device.puts.clear()
+    await act(hass, NUMBER, NUMBER_SET, entity, **{ATTR_VALUE: 0})  # 60 -> 0
+    values = volume_puts(device)
+    assert values[-1] == 0 and values == sorted(values, reverse=True)
+    device.puts.clear()
+    await act(hass, NUMBER, NUMBER_SET, entity, **{ATTR_VALUE: 2 / 60 * 100})
+    assert volume_puts(device) == [1, 2]  # small change: one unit at a time
+
+
+async def test_volume_can_change_while_stepping(
+    hass: HomeAssistant, everything, device
+) -> None:
+    coordinator = everything.runtime_data
+    await coordinator.async_set_volume(50)  # first step is sent, the rest runs behind
+    assert coordinator._volume_busy
+    first = volume_puts(device)
+    assert first and first[-1] < 50
+    await coordinator.async_set_volume(10)  # new target while the first is under way
+    await coordinator.async_change_volume(1)  # relative to the target: 11
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert device.state["volume"] == 11
+    assert not coordinator._volume_busy
+
+
+async def test_volume_buttons_add_up(hass: HomeAssistant, everything, device) -> None:
+    for _ in range(3):
+        await hass.services.async_call(
+            BUTTON, SERVICE_PRESS,
+            {ATTR_ENTITY_ID: "button.living_room_volume_plus"}, blocking=True,
+        )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert device.state["volume"] == 23
+
+
+async def test_volume_stays_in_range(hass: HomeAssistant, everything, device) -> None:
+    coordinator = everything.runtime_data
+    await coordinator.async_set_volume(500)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert device.state["volume"] == coordinator.volume_max
+    await coordinator.async_set_volume(-5)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert device.state["volume"] == 0
+
+
+async def test_dab_label_converts_stored_frequency(
+    hass: HomeAssistant, integration, device
+) -> None:
+    from custom_components.yamaha_np560.coordinator import (
+        NetworkPlayerDataUpdateCoordinator as C,
+    )
+
+    entry = {"freq": "", "name": "BBC R2", "tune": "174.928 MHz"}
+    assert C._labelled("DAB", "", entry) == "BBC R2 (5A)"

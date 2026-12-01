@@ -162,11 +162,7 @@ class VolumeNumber(PowerRequiredMixin, NetworkPlayerEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         device_value = round(value / 100 * self.coordinator.volume_max)
-        await self.coordinator.async_command(
-            self.api.set_volume(device_value),
-            refresh="basic",
-            volume=device_value,
-        )
+        await self.coordinator.async_set_volume(device_value)
 
 
 class AlarmVolumeNumber(StandbyLockedMixin, NetworkPlayerEntity, NumberEntity):
