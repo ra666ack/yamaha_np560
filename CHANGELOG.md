@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.6 - 2026-12-01
+
+### Fixed
+- FM without an RDS station name no longer shows the preset number (for example "#2") as the artist in the media player; it shows the frequency only.
+- Tuner Preset select: after tuning away from a preset (seek, manual frequency) no preset is shown as selected, so the preset can be chosen again. Home Assistant does not send a command when the already selected entry is clicked again; this was the reason a click on the active preset seemed to be ignored.
+
 ## 1.0.5 - 2026-12-01
 
 ### Changed

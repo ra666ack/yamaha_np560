@@ -189,10 +189,10 @@ class NetworkPlayerMediaPlayer(NetworkPlayerEntity, MediaPlayerEntity):
         # Sources without track info (AUX, digital in): show the input name.
         return self.source if self._kind in ("cd", "other") else None
 
-    def _tuner_info(self) -> str | None:
+    def _tuner_info(self, with_preset: bool = True) -> str | None:
         """Band, frequency and preset (e.g. 'FM 98.50 MHz • #3')."""
         parts = [self._play.get("frequency") or self._play.get("band")]
-        if preset := self._play.get("preset"):
+        if with_preset and (preset := self._play.get("preset")):
             parts.append(f"#{preset}")
         return " • ".join(p for p in parts if p) or None
 
@@ -201,7 +201,7 @@ class NetworkPlayerMediaPlayer(NetworkPlayerEntity, MediaPlayerEntity):
         """Tuner: the radio station (falls back to the frequency line)."""
         if self._kind == "tuner":
             station: str | None = self._play.get("meta", {}).get("station")
-            return station or self._tuner_info()
+            return station or self._tuner_info(with_preset=False)
         artist: str | None = self._play.get("meta", {}).get("artist")
         return artist
 

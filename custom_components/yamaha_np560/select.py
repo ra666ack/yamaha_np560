@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from typing import Any
+
 import asyncio
 
 from homeassistant.components.select import SelectEntity
@@ -239,7 +242,19 @@ class TunerPresetSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
             number = int(str((self._value("play") or {}).get("preset")))
         except ValueError:
             return None
-        return self._option(number) if 1 <= number <= self._slots() else None
+        if not 1 <= number <= self._slots():
+            return None
+        tuned = (self._value("play") or {}).get("freq_value")
+        wanted = self._label_frequency(number)
+        if self._band == "FM" and tuned is not None and wanted is not None:
+            if abs(wanted - float(tuned)) > 0.011:
+                return None  # tuned away from the preset: it can be selected again
+        return self._option(number)
+
+    def _label_frequency(self, number: int) -> float | None:
+        """Frequency (MHz) in the label of an FM preset, if it shows one."""
+        match = re.search(r"\d+\.\d+", self._stored().get(number, ""))
+        return float(match.group()) if match else None
 
     async def async_select_option(self, option: str) -> None:
         if option.split(":", 1)[-1].strip() == EMPTY_PRESET_LABEL:
@@ -252,11 +267,14 @@ class TunerPresetSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
                 translation_key="invalid_preset",
                 translation_placeholders={"preset": option},
             ) from err
+        optimistic: dict[str, Any] = {"play.preset": str(number)}
+        if self._band == "FM" and (mhz := self._label_frequency(number)) is not None:
+            optimistic["play.freq_value"] = mhz  # keeps the preset shown as selected
         await self.coordinator.async_command(
             self.api.set_tuner_preset(number, self._band or "FM"),
             refresh="play",
             delay=1.0,
-            **{"play.preset": str(number)},
+            **optimistic,
         )
 
 

@@ -303,4 +303,4 @@ async def test_tuner_without_station_name_shows_frequency(
     device.state["input"] = "TUNER"
     device.state["play"] = fd.FM_PLAY.replace("<Program_Service>RADIO X</Program_Service>", "")
     await refresh(hass, integration)
-    assert hass.states.get(MP_ID).attributes["media_artist"] == "FM 98.50 MHz • #3"
+    assert hass.states.get(MP_ID).attributes["media_artist"] == "FM 98.50 MHz"

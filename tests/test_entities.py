@@ -242,7 +242,7 @@ async def test_preset_station_name_needs_matching_frequency(
     for _ in range(3):
         await refresh(hass, integration)
     assert integration.runtime_data._names == {}
-    assert hass.states.get("select.living_room_tuner_preset").state == "3: 98.50 MHz"
+    assert hass.states.get("select.living_room_tuner_preset").state == "unknown"
 
 
 async def test_preset_select_invalid_option_direct(hass: HomeAssistant, integration, device) -> None:
@@ -602,3 +602,21 @@ async def test_dab_label_converts_stored_frequency(
 
     entry = {"freq": "", "name": "BBC R2", "tune": "174.928 MHz"}
     assert C._labelled("DAB", "", entry) == "BBC R2 (5A)"
+
+
+async def test_preset_can_be_selected_again_after_tuning_away(
+    hass: HomeAssistant, integration, device
+) -> None:
+    preset = "select.living_room_tuner_preset"
+    tuner(device)
+    await refresh(hass, integration)
+    assert hass.states.get(preset).state == "3: 98.50 MHz"
+    # The tuner left the preset's frequency: nothing is selected, so 3 can be picked.
+    device.state["fm_freq"] = 10110
+    await refresh(hass, integration)
+    assert hass.states.get(preset).state == "unknown"
+    device.puts.clear()
+    await act(hass, SELECT, SERVICE_SELECT_OPTION, preset, **{ATTR_OPTION: "3: 98.50 MHz"})
+    assert device.state["preset"] == 3
+    assert any("Preset" in key for key, _ in device.puts)
+    assert hass.states.get(preset).state == "3: 98.50 MHz"  # shown at once
