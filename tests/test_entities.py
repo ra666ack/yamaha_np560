@@ -672,3 +672,22 @@ async def test_dab_preset_relearned_when_preset_changes(
     for _ in range(3):
         await refresh(hass, integration)
     assert integration.runtime_data._names["DAB"]["2"]["id"] == "C230"
+
+
+async def test_diagnostic_sensors(hass: HomeAssistant, integration, device) -> None:
+    expected = {
+        "ip_address": "192.168.1.50",
+        "subnet_mask": "255.255.255.0",
+        "default_gateway": "192.168.1.1",
+        "dns_server_1": "1.1.1.1",
+        "dns_server_2": "8.8.8.8",
+        "mac_address": "AA:BB:CC:DD:EE:FF",
+        "network_name": "Living Room",
+    }
+    registry = er.async_get(hass)
+    for key, value in expected.items():
+        entity_id = f"sensor.living_room_{key}"
+        assert hass.states.get(entity_id).state == value, key
+        assert registry.async_get(entity_id).entity_category == "diagnostic"
+    for key in ("model_name", "firmware_version", "serial_number"):
+        assert registry.async_get_entity_id("sensor", "yamaha_np560", f"{integration.entry_id}_{key}")

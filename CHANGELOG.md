@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.8 - 2026-12-02
+
+### Added
+- Read-only diagnostic sensors for everything the player reports about itself: model, firmware version, serial number, network name, IP address, subnet mask, default gateway, DNS servers 1 and 2, and MAC address. Change the network settings in the player's own menu.
+
 ## 1.0.7 - 2026-12-02
 
 ### Changed

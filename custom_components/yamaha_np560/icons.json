@@ -178,6 +178,36 @@
       },
       "player_play_time": {
         "default": "mdi:clock-time-eight-outline"
+      },
+      "model_name": {
+        "default": "mdi:speaker-wireless"
+      },
+      "firmware_version": {
+        "default": "mdi:chip"
+      },
+      "serial_number": {
+        "default": "mdi:barcode"
+      },
+      "network_name": {
+        "default": "mdi:tag-text"
+      },
+      "ip_address": {
+        "default": "mdi:ip-network"
+      },
+      "subnet_mask": {
+        "default": "mdi:ip-network"
+      },
+      "default_gateway": {
+        "default": "mdi:router-network"
+      },
+      "dns_server_1": {
+        "default": "mdi:dns"
+      },
+      "dns_server_2": {
+        "default": "mdi:dns"
+      },
+      "mac_address": {
+        "default": "mdi:network"
       }
     }
   }

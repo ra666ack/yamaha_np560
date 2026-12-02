@@ -218,6 +218,36 @@
       },
       "dab_id": {
         "name": "DAB ID"
+      },
+      "model_name": {
+        "name": "Model"
+      },
+      "firmware_version": {
+        "name": "Firmware Version"
+      },
+      "serial_number": {
+        "name": "Serial Number"
+      },
+      "network_name": {
+        "name": "Network Name"
+      },
+      "ip_address": {
+        "name": "IP Address"
+      },
+      "subnet_mask": {
+        "name": "Subnet Mask"
+      },
+      "default_gateway": {
+        "name": "Default Gateway"
+      },
+      "dns_server_1": {
+        "name": "DNS Server 1"
+      },
+      "dns_server_2": {
+        "name": "DNS Server 2"
+      },
+      "mac_address": {
+        "name": "MAC Address"
       }
     }
   },
