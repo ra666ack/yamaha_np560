@@ -498,7 +498,7 @@ class NetworkPlayerApiClient:
         if info is None:
             return result
 
-        result["menu_name"] = (info.findtext("Menu_Name") or "").strip() or None
+        result["menu_name"] = clean_text(info.findtext("Menu_Name")) or None
         result["menu_layer"] = _to_int(info.findtext("Menu_Layer")) or 1
         result["menu_status"] = _lower(info.findtext("Menu_Status"))
         cursor = info.find("Cursor_Position")
@@ -508,7 +508,7 @@ class NetworkPlayerApiClient:
         listing = info.find("Current_List")
         if listing is not None:
             for line in listing:
-                title = (line.findtext("Txt") or "").strip()
+                title = clean_text(line.findtext("Txt"))
                 if line.tag.startswith("Line_") and title:
                     result["items"].append(
                         {
@@ -676,15 +676,28 @@ def parse_presets(items: ET.Element) -> dict[int, str]:
 # ---------------------------------------------------------------- parsing
 
 
-def clean_text(text: str | None) -> str:
-    """Repair mojibake (Ã¶ -> ö), decode HTML entities, trim whitespace."""
+# Control characters, and the invisible format characters that can reorder or hide
+# text (zero-width, bidi overrides/isolates, BOM, line and paragraph separators).
+_UNSAFE_TEXT_RE = re.compile(
+    "[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]"
+)
+MAX_TEXT_LENGTH = 200
+
+
+def clean_text(text: str | None, limit: int = MAX_TEXT_LENGTH) -> str:
+    """Text from the player, made safe to show.
+
+    Repairs mojibake (Ã¶ -> ö), decodes HTML entities, drops control and invisible
+    direction characters, folds whitespace to single spaces and bounds the length.
+    """
     if not text:
         return ""
     with contextlib.suppress(UnicodeEncodeError, UnicodeDecodeError):
         text = text.encode("latin-1").decode("utf-8")
     if _ftfy_fix is not None:
         text = _ftfy_fix(text)
-    return html.unescape(text).strip()
+    text = _UNSAFE_TEXT_RE.sub("", html.unescape(text))
+    return " ".join(text.split())[:limit]
 
 
 def _txt(node: ET.Element | None, path: str) -> str:
@@ -849,7 +862,7 @@ def _parse_player(
     # AirPlay and some firmware versions use other tag names (e.g. Artist_Name,
     # Track_Name, Title): fall back to any leaf tag that looks like one.
     for node in info.iter():
-        text = (node.text or "").strip()
+        text = clean_text(node.text)
         name = node.tag.lower()
         if (
             len(node)
@@ -896,7 +909,7 @@ def _parse_player(
 
 def _leaf_tags(info: ET.Element) -> dict[str, str]:
     return {
-        n.tag.lower(): n.text.strip()
+        n.tag.lower(): clean_text(n.text)
         for n in info.iter()
         if len(n) == 0 and n.text and n.text.strip()
     }

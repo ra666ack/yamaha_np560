@@ -227,6 +227,36 @@ async def test_resolve_cover_and_cache(resolver) -> None:
     assert resolver.cached(("cover", "nope")) is None
 
 
+async def test_resolve_cover_gives_duration_for_exact_match(resolver) -> None:
+    reply = {
+        "results": [
+            {"artistName": "Other", "trackName": "Song", "trackTimeMillis": 111000},
+            {
+                "artistName": "ARTIST",
+                "trackName": "Song (Remastered)",
+                "trackTimeMillis": 215400,
+                "artworkUrl100": "https://x/a/100x100bb.jpg",
+            },
+        ]
+    }
+    with patch.object(resolver, "_json", AsyncMock(return_value=reply)):
+        await resolver.async_resolve(("cover", "Artist|Song"))
+    assert resolver.durations[("cover", "Artist|Song")] == 215
+
+
+async def test_resolve_no_duration_without_exact_match(resolver) -> None:
+    for reply in (
+        {"results": [{"artistName": "Artist", "trackName": "Other Song", "trackTimeMillis": 200000}]},
+        {"results": [{"artistName": "Artist", "trackName": "Song", "trackTimeMillis": 1000}]},
+        {"results": [{"artistName": "Artist", "trackName": "Song"}]},
+    ):
+        resolver.durations.clear()
+        resolver._cache.clear()
+        with patch.object(resolver, "_json", AsyncMock(return_value=reply)):
+            await resolver.async_resolve(("cover", "Artist|Song"))
+        assert resolver.durations == {}
+
+
 async def test_resolve_no_results_is_cached_miss(resolver) -> None:
     with patch.object(resolver, "_json", AsyncMock(return_value={"results": [{}]})):
         assert await resolver.async_resolve(("cover", "A|B")) == ""

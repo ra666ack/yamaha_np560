@@ -316,6 +316,7 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if cached is not None:
             play["cover_url"] = cached or None
             self._apply_disc_info(play, query)
+            self._apply_duration(play, query)
         elif query not in self._art_pending:
             self._art_pending.add(query)
             self.config_entry.async_create_background_task(
@@ -334,7 +335,15 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if url:
             updated["cover_url"] = url
         self._apply_disc_info(updated, query)
+        self._apply_duration(updated, query)
         self.async_set_updated_data({**self._raw, "play": updated})
+
+    def _apply_duration(self, play: dict[str, Any], query: tuple[str, str]) -> None:
+        """Use the track length from the online lookup where the player sends none."""
+        seconds = self.artwork.durations.get(query)
+        if seconds and not play.get("duration"):
+            play["duration"] = seconds
+            play["duration_estimated"] = True
 
     def _apply_disc_info(self, play: dict[str, Any], query: tuple[str, str]) -> None:
         """Fill in artist / title of a CD track from the online lookup (never overrides)."""

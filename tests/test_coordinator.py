@@ -285,6 +285,35 @@ async def test_artwork_background_lookup(hass: HomeAssistant, integration, devic
     assert state.attributes["media_title"] == "Real Song"
 
 
+async def test_duration_from_lookup_when_player_sends_none(
+    hass: HomeAssistant, integration, device
+) -> None:
+    from custom_components.yamaha_np560.artwork import ArtworkResolver
+
+    async def resolve(self: ArtworkResolver, query: Any) -> str:
+        self._cache[query] = ""
+        self.durations[query] = 215
+        return ""
+
+    play = (
+        "<Play_Info><Playback_Info>Play</Playback_Info><Play_Time>109</Play_Time>"
+        "<Meta_Info><Artist>Joshua Radin</Artist><Album>We Were Here</Album>"
+        "<Song>Amy's Song</Song></Meta_Info></Play_Info>"
+    )
+    device.state.update(input="SERVER", play=play)
+    with patch.object(ArtworkResolver, "async_resolve", resolve):
+        await refresh(hass, integration)
+        await refresh(hass, integration)
+    assert integration.runtime_data.data["play"]["duration"] == 215
+    attrs = hass.states.get("media_player.living_room").attributes
+    assert attrs["media_duration"] == 215 and attrs["media_position"] == 109
+    # the player's own length always wins
+    device.state["play"] = play.replace("<Play_Time>", "<Total_Time>300</Total_Time><Play_Time>")
+    with patch.object(ArtworkResolver, "async_resolve", resolve):
+        await refresh(hass, integration)
+    assert hass.states.get("media_player.living_room").attributes["media_duration"] == 300
+
+
 async def test_artwork_lookup_for_stale_query(hass: HomeAssistant, integration, device) -> None:
     coordinator = integration.runtime_data
     coordinator.data["play"] = {"art_query": ("cover", "other")}

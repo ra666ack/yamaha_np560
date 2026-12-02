@@ -337,3 +337,26 @@ async def test_auto_power_off_set_and_probe(client, device) -> None:
 async def test_auto_power_off_unsupported(client, device) -> None:
     device.state["auto_off"] = None
     assert (await client.async_get_settings())["auto_power_off"] is None
+
+
+def test_clean_text_is_safe_to_show() -> None:
+    assert clean_text("a\x00b\x07c") == "abc"
+    assert clean_text("a&#7;b&#27;c") == "abc"  # controls hidden in entities
+    assert clean_text("one\ntwo\t  three\r\n") == "one two three"
+    assert clean_text("ab\u202ecd\u200bef\ufeff\u2066gh") == "abcdefgh"  # hidden direction marks
+    assert clean_text("x" * 500) == "x" * 200
+    assert clean_text("x" * 20, limit=5) == "xxxxx"
+    assert clean_text("&lt;b&gt;bold&lt;/b&gt;") == "<b>bold</b>"  # shown as text, never markup
+
+
+async def test_browse_text_is_cleaned(client, device, monkeypatch) -> None:
+    monkeypatch.setattr(
+        fd,
+        "LIST_INFO",
+        fd.LIST_INFO.replace("<Menu_Name>Stations</Menu_Name>", "<Menu_Name>Sta\u202etions&amp;#7;</Menu_Name>")
+        .replace("<Txt>Station A</Txt>", "<Txt>  Station\n\u200bA " + "z" * 300 + "</Txt>"),
+    )
+    info = await client.async_get_list_info()
+    assert info["menu_name"] == "Stations"
+    assert info["items"][1]["title"].startswith("Station A zzz")
+    assert len(info["items"][1]["title"]) == 200

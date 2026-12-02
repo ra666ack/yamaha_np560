@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.10 - 2026-12-02
+
+### Added
+- Track length for the progress bar: the player does not report one for Server, USB, Spotify and AirPlay, so the length is taken from the online (iTunes) lookup that already finds the cover. It is only used when artist and title match exactly and the length is plausible (10 s to 3 h); the player's own length always wins. Radio streams and the tuner have no length.
+
+## 1.0.9 - 2026-12-02
+
+### Fixed
+- Text from the player is cleaned before it is shown: the browser (menu name and list lines) and all player information (station, artist, album, song, radio text) lose control characters and invisible direction/zero-width characters, whitespace is folded to single spaces, and text is limited to 200 characters. The browser lines now also get the character-encoding repair that the player information already had.
+
 ## 1.0.8 - 2026-12-02
 
 ### Added

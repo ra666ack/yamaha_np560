@@ -23,7 +23,9 @@ DEFAULT_IMAGE = Path(__file__).parent / "default_cover.png"
 DEVICE_ICON_PATH = ":8080/BCO_device_lrg_icon.png"
 DEFAULT_KEY = "yamaha_np560:default"
 
-ITUNES_URL = "https://itunes.apple.com/search?media=music&entity=song&limit=1&term={term}"
+MIN_TRACK_MS = 10_000  # a lookup result outside 10 s .. 3 h is not a song length
+MAX_TRACK_MS = 3 * 3600 * 1000
+ITUNES_URL = "https://itunes.apple.com/search?media=music&entity=song&limit=5&term={term}"
 RADIO_BROWSER_HOSTS = ("de1.api.radio-browser.info", "nl1.api.radio-browser.info")
 RADIO_BROWSER_PATH = (
     "/json/stations/byname/{name}?limit=5&hidebroken=true&order=clickcount&reverse=true"
@@ -122,6 +124,8 @@ class ArtworkResolver:
         self._allow_private = allow_private  # tests only
         self._cache: OrderedDict[tuple[str, str], str] = OrderedDict()
         self.info: dict[tuple[str, str], dict[str, str]] = {}
+        # Track length in seconds, from an exact artist and title match
+        self.durations: dict[tuple[str, str], int] = {}
         self._mb_lock = asyncio.Lock()
         self._mb_last = 0.0
 
@@ -138,7 +142,9 @@ class ArtworkResolver:
         kind, term = query
         try:
             if kind == "cover":
-                url = await self._itunes(term)
+                url, seconds = await self._itunes_lookup(term)
+                if seconds:
+                    self.durations[query] = seconds
             elif kind == "radio":
                 artist, song, station = term.split("|", 2)
                 url = await self._itunes(f"{artist}|{song}") or await self._radio_logo(station)
@@ -153,6 +159,7 @@ class ArtworkResolver:
         while len(self._cache) > CACHE_SIZE:
             old, _ = self._cache.popitem(last=False)
             self.info.pop(old, None)
+            self.durations.pop(old, None)
         return url
 
     # ------------------------------------------------------------ fetching
@@ -241,13 +248,29 @@ class ArtworkResolver:
     # ------------------------------------------------------------- lookups
 
     async def _itunes(self, term: str) -> str:
+        return (await self._itunes_lookup(term))[0]
+
+    async def _itunes_lookup(self, term: str) -> tuple[str, int | None]:
+        """Cover URL and, for an exact artist and title match, the track length (s)."""
         artist, _, song = term.partition("|")
         search = quote(f"{_clean(artist)} {_clean(song)}")
         data = await self._json(ITUNES_URL.format(term=search))
-        for item in data.get("results", []):
+        results = data.get("results", [])
+        url = ""
+        for item in results:
             if art := item.get("artworkUrl100"):
-                return re.sub(r"/\d+x\d+bb", "/600x600bb", art)
-        return ""
+                url = re.sub(r"/\d+x\d+bb", "/600x600bb", art)
+                break
+        want = (_clean(artist).casefold(), _clean(song).casefold())
+        for item in results:
+            got = (
+                _clean(str(item.get("artistName", ""))).casefold(),
+                _clean(str(item.get("trackName", ""))).casefold(),
+            )
+            millis = item.get("trackTimeMillis")
+            if got == want and isinstance(millis, int) and MIN_TRACK_MS <= millis <= MAX_TRACK_MS:
+                return url, round(millis / 1000)
+        return url, None
 
     async def _radio_logo(self, name: str) -> str:
         name = _clean(name)
