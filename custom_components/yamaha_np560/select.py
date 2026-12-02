@@ -249,6 +249,12 @@ class TunerPresetSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
         if self._band == "FM" and tuned is not None and wanted is not None:
             if abs(wanted - float(tuned)) > 0.011:
                 return None  # tuned away from the preset: it can be selected again
+        if self._band == "DAB":
+            stored = (self._value("tuner_preset_ids") or {}).get("DAB", {}).get(number)
+            play = self._value("play") or {}
+            tuned_id = play.get("preset_id") or (play.get("dab") or {}).get("id")
+            if stored and tuned_id and stored != tuned_id:
+                return None  # another station of the channel is tuned
         return self._option(number)
 
     def _label_frequency(self, number: int) -> float | None:
@@ -270,6 +276,10 @@ class TunerPresetSelect(PowerRequiredMixin, NetworkPlayerEntity, SelectEntity):
         optimistic: dict[str, Any] = {"play.preset": str(number)}
         if self._band == "FM" and (mhz := self._label_frequency(number)) is not None:
             optimistic["play.freq_value"] = mhz  # keeps the preset shown as selected
+        if self._band == "DAB" and (
+            stored := (self._value("tuner_preset_ids") or {}).get("DAB", {}).get(number)
+        ):
+            optimistic["play.preset_id"] = stored  # shown as selected until it is tuned
         await self.coordinator.async_command(
             self.api.set_tuner_preset(number, self._band or "FM"),
             refresh="play",

@@ -155,10 +155,10 @@ async def test_dab_presets_learned_when_player_lists_none(
     preset = "select.living_room_tuner_preset"
     await refresh(hass, integration)
     state = hass.states.get(preset)
-    assert state.state == "2: BBC R2 (5A)"
-    assert state.attributes["options"] == ["1: (empty)", "2: BBC R2 (5A)"]
+    assert state.state == "2: BBC R2 (5A • C221)"
+    assert state.attributes["options"] == ["1: (empty)", "2: BBC R2 (5A • C221)"]
     assert integration.runtime_data._names == {
-        "DAB": {"2": {"freq": "", "name": "BBC R2", "tune": "5A"}}
+        "DAB": {"2": {"freq": "", "name": "BBC R2", "tune": "5A", "id": "C221"}}
     }
 
 
@@ -205,7 +205,7 @@ async def test_preset_station_name_learned_dab(
     await refresh(hass, integration)
     assert hass.states.get(preset).state == "2: ID110"
     await refresh(hass, integration)
-    assert hass.states.get(preset).state == "2: BBC R2 (5A)"
+    assert hass.states.get(preset).state == "2: BBC R2 (5A • C221)"
 
 
 async def test_preset_station_name_dab_other_frequency(
@@ -231,7 +231,7 @@ async def test_preset_station_name_not_repeated_in_label(
     tuner(device, fd.DAB_PLAY, "DAB")
     for _ in range(3):
         await refresh(hass, integration)
-    assert hass.states.get("select.living_room_tuner_preset").state == "2: BBC R2 (5A)"
+    assert hass.states.get("select.living_room_tuner_preset").state == "2: BBC R2 (5A • C221)"
 
 
 async def test_preset_station_name_needs_matching_frequency(
@@ -600,8 +600,8 @@ async def test_dab_label_converts_stored_frequency(
         NetworkPlayerDataUpdateCoordinator as C,
     )
 
-    entry = {"freq": "", "name": "BBC R2", "tune": "174.928 MHz"}
-    assert C._labelled("DAB", "", entry) == "BBC R2 (5A)"
+    entry = {"freq": "", "name": "BBC R2", "tune": "174.928 MHz", "id": "C221"}
+    assert C._labelled("DAB", "", entry) == "BBC R2 (5A • C221)"
 
 
 async def test_preset_can_be_selected_again_after_tuning_away(
@@ -620,3 +620,55 @@ async def test_preset_can_be_selected_again_after_tuning_away(
     assert device.state["preset"] == 3
     assert any("Preset" in key for key, _ in device.puts)
     assert hass.states.get(preset).state == "3: 98.50 MHz"  # shown at once
+
+
+def _empty_dab_presets(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        fd, "PRESETS_DAB", "<DAB><Preset_Sel_Item><Item_1></Item_1><Item_2></Item_2></Preset_Sel_Item></DAB>"
+    )
+
+
+async def test_dab_other_station_of_channel_frees_preset(
+    hass: HomeAssistant, integration, device, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Same channel, other station: preset 2 is no longer shown, nor overwritten."""
+    _empty_dab_presets(monkeypatch)
+    preset = "select.living_room_tuner_preset"
+    tuner(device, fd.DAB_PLAY, "DAB")
+    for _ in range(5):
+        await refresh(hass, integration)
+    assert hass.states.get(preset).state == "2: BBC R2 (5A • C221)"
+    other = fd.DAB_PLAY.replace("<ID>C221</ID>", "<ID>C222</ID>").replace("BBC R2", "BBC R3")
+    tuner(device, other, "DAB")  # the player still reports preset 2
+    for _ in range(5):
+        await refresh(hass, integration)
+    assert hass.states.get(preset).state == "unknown"
+    assert integration.runtime_data._names["DAB"]["2"]["id"] == "C221"
+    device.puts.clear()
+    await act(hass, SELECT, SERVICE_SELECT_OPTION, preset, **{ATTR_OPTION: "2: BBC R2 (5A • C221)"})
+    assert any("Preset" in key for key, _ in device.puts)
+    assert hass.states.get(preset).state == "2: BBC R2 (5A • C221)"  # shown at once
+
+
+async def test_dab_preset_relearned_when_preset_changes(
+    hass: HomeAssistant, integration, device, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _empty_dab_presets(monkeypatch)
+    tuner(device, fd.DAB_PLAY, "DAB")
+    for _ in range(3):
+        await refresh(hass, integration)
+    other = (
+        fd.DAB_PLAY.replace("<ID>C221</ID>", "<ID>C222</ID>")
+        .replace("BBC R2", "BBC R3")
+        .replace("<Preset_Sel>2</Preset_Sel>", "<Preset_Sel>1</Preset_Sel>")
+    )
+    tuner(device, other, "DAB")  # preset 1 selected on the player
+    for _ in range(3):
+        await refresh(hass, integration)
+    names = integration.runtime_data._names["DAB"]
+    assert names["1"]["id"] == "C222" and names["2"]["id"] == "C221"
+    back = fd.DAB_PLAY.replace("BBC R2", "BBC R2 new").replace("<ID>C221</ID>", "<ID>C230</ID>")
+    tuner(device, back, "DAB")  # preset 2 selected again, now holding another station
+    for _ in range(3):
+        await refresh(hass, integration)
+    assert integration.runtime_data._names["DAB"]["2"]["id"] == "C230"

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.7 - 2026-12-02
+
+### Changed
+- DAB presets show channel and station ID, for example "2: BBC R2 (5A • C221)", because one channel (ensemble) holds many stations.
+- The Tuner Preset select compares the station ID: when another station of the same channel is tuned, the preset is no longer shown as selected (so it can be chosen again), and a learned DAB preset is no longer overwritten by it. A preset is learned again when it is selected on the player.
+
 ## 1.0.6 - 2026-12-01
 
 ### Fixed

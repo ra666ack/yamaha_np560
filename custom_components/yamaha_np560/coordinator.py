@@ -84,7 +84,11 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ] = {}  # preset slots per band as the player reports them
         # Station names learned while a preset is tuned: {band: {number: {freq, name}}}.
         self._names: dict[str, dict[str, dict[str, str]]] = {}
-        self._names_candidate: tuple[str, int, str] | None = None
+        self._names_candidate: tuple[str, int, str, str] | None = None
+        # Which preset the player reported last, and for how many reads after a change
+        # a DAB preset may be (re)learned.
+        self._preset_seen: tuple[str, int] | None = None
+        self._learn_window = 0
         self._names_store: Store[dict[str, Any]] = Store(
             hass, 1, f"{DOMAIN}.{entry.entry_id}.preset_names"
         )
@@ -142,6 +146,18 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return {
             "tuner_presets": self._preset_labels(),
             "tuner_preset_slots": self._slots,
+            "tuner_preset_ids": self._preset_ids(),
+        }
+
+    def _preset_ids(self) -> dict[str, dict[int, str]]:
+        """DAB service ID of every learned preset (a channel holds many stations)."""
+        return {
+            band: {
+                int(number): entry["id"]
+                for number, entry in known.items()
+                if number.isdigit() and entry.get("id")
+            }
+            for band, known in self._names.items()
         }
 
     @staticmethod
@@ -154,7 +170,8 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             tune = entry.get("tune", "")
             if tune.endswith(" MHz") and tune[:-4].replace(".", "", 1).isdigit():
                 tune = dab_block(float(tune[:-4]))  # stored by an earlier test version
-            return f"{name} ({tune})" if tune else name
+            detail = " • ".join(part for part in (tune, entry.get("id", "")) if part)
+            return f"{name} ({detail})" if detail else name
         return label if name.lower() in label.lower() else f"{name} ({label})"
 
     def _learn_preset_name(self, play: dict[str, Any]) -> None:
@@ -169,6 +186,13 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             number = int(str(play.get("preset")))
         except ValueError:
             return
+        if self._preset_seen is None:
+            self._learn_window = 0
+        elif self._preset_seen != (band, number):
+            self._learn_window = 3  # the preset was just selected: its station is new
+        self._preset_seen = (band, number)
+        window = self._learn_window
+        self._learn_window = max(0, window - 1)
         label = self._presets.get(band, {}).get(number)
         unlisted = band == "DAB" and not self._presets.get(band)
         if unlisted:
@@ -193,13 +217,23 @@ class NetworkPlayerDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ):
             self._names_candidate = None
             return
-        candidate = (band, number, name)
-        if candidate != self._names_candidate and not unlisted:
-            self._names_candidate = candidate  # service labels are stable: no wait
+        dab_id = str(play.get("dab", {}).get("id") or "") if band == "DAB" else ""
+        known = self._names.get(band, {}).get(str(number))
+        if band == "DAB" and known and known.get("freq") == label and not window:
+            # A channel holds many stations, and the player keeps reporting the preset
+            # after the tuner moved on: keep what the preset was learned for.
+            if known.get("name") != name or (known.get("id") and known["id"] != dab_id):
+                return
+        candidate = (band, number, name, dab_id)
+        if candidate != self._names_candidate and not (unlisted and not known):
+            self._names_candidate = candidate
             return
         entry = {"freq": label, "name": name}
-        if band == "DAB" and freq is not None:
-            entry["tune"] = dab_block(float(freq))
+        if band == "DAB":
+            if freq is not None:
+                entry["tune"] = dab_block(float(freq))
+            if dab_id:
+                entry["id"] = dab_id
         if self._names.setdefault(band, {}).get(str(number)) != entry:
             self._names[band][str(number)] = entry
             self._names_store.async_delay_save(lambda: self._names, 5)
