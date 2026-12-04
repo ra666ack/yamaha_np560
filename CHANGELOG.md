@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.12 - 2026-12-04
+
+### Fixed
+- Spotify: no progress bar and no play time any more. The player always reports 0 as the play time of this input, so the media player shows neither position nor length, and the Play Time sensor is empty. Other sources are unchanged.
+
 ## 1.0.11 - 2026-12-04
 
 ### Fixed

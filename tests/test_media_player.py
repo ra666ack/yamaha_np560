@@ -304,3 +304,21 @@ async def test_tuner_without_station_name_shows_frequency(
     device.state["play"] = fd.FM_PLAY.replace("<Program_Service>RADIO X</Program_Service>", "")
     await refresh(hass, integration)
     assert hass.states.get(MP_ID).attributes["media_artist"] == "FM 98.50 MHz"
+
+
+async def test_spotify_has_no_progress_bar_or_play_time(
+    hass: HomeAssistant, integration, device
+) -> None:
+    """The player reports 0 as the play time of Spotify: no progress bar, no time."""
+    device.state["input"] = "SPOTIFY"
+    device.state["play"] = fd.PLAYER_PLAY.replace("<Play_Time>10", "<Play_Time>0")
+    await refresh(hass, integration)
+    attrs = hass.states.get(MP_ID).attributes
+    assert "media_duration" not in attrs and "media_position" not in attrs
+    assert attrs["media_artist"] == "The Artist"
+    assert hass.states.get("sensor.living_room_play_time").state == "unknown"
+    device.state["input"] = "USB"  # other sources keep both
+    await refresh(hass, integration)
+    attrs = hass.states.get(MP_ID).attributes
+    assert attrs["media_duration"] == 200 and attrs["media_position"] == 0
+    assert hass.states.get("sensor.living_room_play_time").state == "0:00"

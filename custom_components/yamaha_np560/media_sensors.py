@@ -293,7 +293,7 @@ class PlayerPlayTime(_PlayBase):
 
     @property
     def native_value(self) -> str | None:
-        if not self._player_active:
-            return None
+        if not self._player_active or self._kind == "spotify":
+            return None  # Spotify: the player always reports 0
         position = self._play.get("position")
         return None if position is None else _format_time(position)

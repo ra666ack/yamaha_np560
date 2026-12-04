@@ -224,15 +224,16 @@ class NetworkPlayerMediaPlayer(NetworkPlayerEntity, MediaPlayerEntity):
 
     @property
     def media_duration(self) -> int | None:
-        """Track length in seconds (not reported for radio streams)."""
-        if self._kind in ("tuner", "netradio"):
+        """Track length in seconds (none for radio streams and Spotify)."""
+        if self._kind in ("tuner", "netradio", "spotify"):
             return None
         duration = self._play.get("duration")
         return duration if duration else None
 
     @property
     def media_position(self) -> int | None:
-        return self._play.get("position")
+        """Elapsed time; the player always reports 0 for Spotify, so none is shown."""
+        return None if self._kind == "spotify" else self._play.get("position")
 
     @property
     def media_position_updated_at(self) -> datetime | None:
