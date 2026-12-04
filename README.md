@@ -12,7 +12,7 @@ are looked up on the Internet, with a bundled fallback picture.
 
 ## Supported devices
 
-* Yamaha CRX-N560D / MCR-N560. Other Yamaha MusicCast-less players with the
+* Yamaha CRX-N560D / MCR-N560D (Suffix D indicates the version that includes DAB). Other Yamaha MusicCast-less players with the
   same `YamahaRemoteControl` XML API may work but are untested. Tested on European version with DAB.
   AM tuner band not available therefore may not work.
 * The player must be reachable on the network (UPnP on port 8080, control on port 80).
