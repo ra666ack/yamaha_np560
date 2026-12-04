@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.11 - 2026-12-04
+
+### Fixed
+- Passes Home Assistant's `hassfest` check, which the HACS default list requires: the manifest keys are sorted as required, the error messages in `translations/en.json` use the required `message` format, and placeholders no longer sit inside quotes.
+
+### Added
+- A `hassfest` workflow in `.github/workflows` that runs the same check on every push.
+
 ## 1.0.10 - 2026-12-02
 
 ### Added

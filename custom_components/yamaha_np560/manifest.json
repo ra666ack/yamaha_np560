@@ -1,18 +1,22 @@
 {
   "domain": "yamaha_np560",
   "name": "Yamaha NP560",
-  "codeowners": ["@ra666ack"],
+  "codeowners": [
+    "@ra666ack"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/ra666ack/yamaha_np560",
   "integration_type": "device",
   "iot_class": "local_polling",
-  "requirements": ["ftfy>=6.1.0"],
   "issue_tracker": "https://github.com/ra666ack/yamaha_np560/issues",
+  "requirements": [
+    "ftfy>=6.1.0"
+  ],
   "ssdp": [
     {
       "manufacturer": "Yamaha Corporation",
       "deviceType": "urn:schemas-upnp-org:device:MediaRenderer:1"
     }
   ],
-  "version": "1.0.10"
+  "version": "1.0.11"
 }

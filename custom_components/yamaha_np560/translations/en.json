@@ -252,27 +252,71 @@
     }
   },
   "exceptions": {
-    "invalid_item": "Invalid item {item}",
-    "source_not_browsable": "Source '{source}' cannot be browsed",
-    "browse_failed": "{error}",
-    "not_playable": "Not a playable item: {item}",
-    "item_not_found": "Item not found: {item}",
-    "top_menu_failed": "Could not return to the top menu",
-    "source_not_ready": "Source {source} is not ready",
-    "player_busy": "The player is busy, please try again",
-    "folder_not_found": "Folder not found: {folder}",
-    "not_a_folder": "Not a folder: {item}",
-    "folder_timeout": "The player timed out opening {folder}",
-    "jump_failed": "The player failed to jump to line {line}",
-    "power_on_for_clock": "Switch the player on before updating its clock",
-    "command_failed": "The command failed: {error}",
-    "invalid_alarm_time": "Invalid alarm time '{time}': use 00:00 to 23:59",
-    "refresh_failed": "Reading the player state failed: {error}",
-    "unknown_input": "Unknown input: {input}",
-    "tuner_band_unknown": "The tuner band is unknown",
-    "power_on_required": "Switch the player on to change this setting",
-    "no_active_source": "There is no active source",
-    "invalid_preset": "Invalid preset: {preset}",
-    "power_on_to_browse": "Turn the player on to browse"
+    "invalid_item": {
+      "message": "Invalid item {item}"
+    },
+    "source_not_browsable": {
+      "message": "Source {source} cannot be browsed"
+    },
+    "browse_failed": {
+      "message": "{error}"
+    },
+    "not_playable": {
+      "message": "Not a playable item: {item}"
+    },
+    "item_not_found": {
+      "message": "Item not found: {item}"
+    },
+    "top_menu_failed": {
+      "message": "Could not return to the top menu"
+    },
+    "source_not_ready": {
+      "message": "Source {source} is not ready"
+    },
+    "player_busy": {
+      "message": "The player is busy, please try again"
+    },
+    "folder_not_found": {
+      "message": "Folder not found: {folder}"
+    },
+    "not_a_folder": {
+      "message": "Not a folder: {item}"
+    },
+    "folder_timeout": {
+      "message": "The player timed out opening {folder}"
+    },
+    "jump_failed": {
+      "message": "The player failed to jump to line {line}"
+    },
+    "power_on_for_clock": {
+      "message": "Switch the player on before updating its clock"
+    },
+    "command_failed": {
+      "message": "The command failed: {error}"
+    },
+    "invalid_alarm_time": {
+      "message": "Invalid alarm time {time}: use 00:00 to 23:59"
+    },
+    "refresh_failed": {
+      "message": "Reading the player state failed: {error}"
+    },
+    "unknown_input": {
+      "message": "Unknown input: {input}"
+    },
+    "tuner_band_unknown": {
+      "message": "The tuner band is unknown"
+    },
+    "power_on_required": {
+      "message": "Switch the player on to change this setting"
+    },
+    "no_active_source": {
+      "message": "There is no active source"
+    },
+    "invalid_preset": {
+      "message": "Invalid preset: {preset}"
+    },
+    "power_on_to_browse": {
+      "message": "Turn the player on to browse"
+    }
   }
 }
