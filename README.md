@@ -1,4 +1,4 @@
-# Yamaha CRX-N560D / MCR-N560 for Home Assistant
+# Yamaha CRX-N560D / MCR-N560D for Home Assistant
 
 Local control of the Yamaha CRX-N560D / MCR-N560D network player over its XML remote-control
 API. No cloud account is needed; Home Assistant talks to the player on your network.
