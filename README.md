@@ -1,4 +1,14 @@
+<p align="left">
+  <img src="https://raw.githubusercontent.com/ra666ack/yamaha_np560/main/custom_components/yamaha_np560/brand/icon@2x.png" alt="Yamaha NP560 icon" width="128">
+</p>
+
 # Yamaha CRX-N560D / MCR-N560D for Home Assistant
+
+[![Install via HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ra666ack&repository=yamaha_np560&category=Integration)
+[![Active installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.yamaha_np560.total&label=active%20installs&color=41BDF5)](https://analytics.home-assistant.io/custom_integrations.json)
+[![GitHub release](https://img.shields.io/github/v/release/ra666ack/yamaha_np560)](https://github.com/ra666ack/yamaha_np560/releases)
+[![CI](https://github.com/ra666ack/yamaha_np560/actions/workflows/ci.yml/badge.svg)](https://github.com/ra666ack/yamaha_np560/actions/workflows/ci.yml)
+[![Hassfest](https://github.com/ra666ack/yamaha_np560/actions/workflows/hassfest.yml/badge.svg)](https://github.com/ra666ack/yamaha_np560/actions/workflows/hassfest.yml)
 
 Local control of the Yamaha CRX-N560D / MCR-N560D network player over its XML remote-control
 API. No cloud account is needed; Home Assistant talks to the player on your network.
