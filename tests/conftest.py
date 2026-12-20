@@ -18,7 +18,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMockResponse,
 )
 
-from custom_components.yamaha_np560 import api, coordinator
+from custom_components.yamaha_np560 import api, coordinator, remote
 from custom_components.yamaha_np560.const import CONF_SERIAL, DOMAIN
 
 from .fake_device import DESC_XML, FakeDevice
@@ -48,6 +48,7 @@ def fast_sleep() -> Generator[None]:
     with (
         patch.object(coordinator, "asyncio", _fast_asyncio),
         patch.object(api, "asyncio", _fast_asyncio),
+        patch.object(remote, "asyncio", _fast_asyncio),
     ):
         yield
 

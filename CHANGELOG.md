@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.13 - 2026-12-20
+
+### Added
+- **Remote control** device below the player, with a button for each of the 43 keys of the player's own remote control (ZG70420) and the remote entity described below, so the keys can be pressed from a dashboard.
+- **Remote control** entity: sends the 43 keys of the player's own remote control (ZG70420) over the network with Home Assistant's standard `remote.send_command` action (for example `memory`, `option`, `home`, `up`, `enter`, `return`, `dimmer`, `timer`). Several keys, repeats and a delay between keys are supported; an unknown key name is rejected before anything is sent. The entity also turns the player on and off.
+- `docs/ir-codes-ZG70420.md`: the infrared codes of the remote (NEC, address 0x78) and how to read them, linked from the README.
+
 ## 1.0.12 - 2026-12-04
 
 ### Fixed

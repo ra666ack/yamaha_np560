@@ -123,6 +123,9 @@
       },
       "player_forward": {
         "default": "mdi:fast-forward"
+      },
+      "remote_key": {
+        "default": "mdi:remote"
       }
     },
     "time": {

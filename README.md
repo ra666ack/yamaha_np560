@@ -70,13 +70,14 @@ confirms it. The firmware status is read once at start-up.
 | Select | Input (unavailable in standby), tuner band, tuner preset (stored presets only; FM and DAB presets show the station name once it has been tuned), repeat, standby mode, auto power off, sleep timer, alarm repeat |
 | Switch | Enhancer, shuffle, alarm, *Auto clock update*, power, mute |
 | Time | Alarm time |
-| Button | Play, pause, stop, previous, next, rewind, fast forward, tuner search up/down, clock update, CD tray, volume +/- |
+| Button | Play, pause, stop, previous, next, rewind, fast forward, tuner search up/down, clock update, CD tray, volume +/-, and one button for each of the 43 remote control keys |
 | Sensor | Artist, song, play time, tuner frequency/station/station info/tuned, DAB id, quality, bitrate, category, audio mode, channel, ensemble |
+| Remote | The keys of the player's own remote control (ZG70420), sent over the network (`remote.send_command`) |
 | Binary sensor | Firmware update available (diagnostic) |
 
 All entities are enabled by default. Entities you do not need can be disabled in the entity settings.
 
-There are no service actions, triggers or conditions: everything is an entity.
+There are no integration-specific service actions, triggers or conditions: everything is an entity. The remote entity uses Home Assistant's standard `remote.send_command` action.
 
 ## Examples
 
@@ -108,6 +109,35 @@ preset with `media_content_type: preset` and the preset number as `media_content
 
 Keep the device clock correct: switch **Auto clock update** on; the clock is set whenever the
 player is switched on.
+
+## Remote control keys
+
+The keys are grouped in their own device, **Remote control**, which hangs below the player in
+*Devices & services*. It holds the **Remote control** entity and one button for each of the 43
+keys, so the keys can be pressed from a dashboard.
+
+The **Remote control** entity sends the keys of the player's own remote control (ZG70420) over
+the network, as if you pressed them on the remote. This reaches functions that have no other
+control, for example Memory, Option, Home, Return, the cursor keys, Display and Timer. Use
+`remote.send_command`; several keys can be sent in one call, and `num_repeats` and
+`delay_secs` work as usual.
+
+```yaml
+action: remote.send_command
+target: {entity_id: remote.living_room_remote_control}
+data:
+  command: [home, down, down, enter]
+  delay_secs: 0.5
+```
+
+Key names (case does not matter; spaces and hyphens count as underscores): `0` to `9`, `aux`,
+`cd`, `digital`, `dimmer`, `display`, `down`, `eject`, `enter`, `home`, `left` (also
+`previous`), `memory`, `mute`, `net`, `now_playing`, `option`, `play_pause`, `preset_down`,
+`preset_up`, `radio`, `repeat`, `return`, `right` (also `next`), `shuffle`, `sleep`, `standby`,
+`stop`, `timer`, `tuning_down`, `tuning_up`, `up`, `usb`, `volume_down`, `volume_up`. The input
+keys also work with the prefix `input_` (for example `input_cd`). An unknown name is rejected and nothing is
+sent. The codes are listed in [docs/ir-codes-ZG70420.md](docs/ir-codes-ZG70420.md). The
+player does not report what a key did, so the state is read back afterwards.
 
 ## Use cases
 

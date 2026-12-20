@@ -420,6 +420,10 @@ class NetworkPlayerApiClient:
             ("System", "Misc", "Clock", "Param"), now.strftime("%Y:%m:%d:%H:%M:%S")
         )
 
+    async def send_remote_signal(self, code: str) -> None:
+        """Send a remote-control key as an 8-digit hex code (as the IR remote would)."""
+        await self._put(("System", "Misc", "Remote_Signal", "Receive", "Code"), code)
+
     async def toggle_cd_tray(self) -> None:
         await self._put(("System", "Misc", "Tray"), "Open/Close")
 

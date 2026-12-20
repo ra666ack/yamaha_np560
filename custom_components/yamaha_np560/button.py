@@ -11,10 +11,10 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import DOMAIN, REMOTE_KEYS, remote_code, remote_label
 from .api import source_kind
 from .coordinator import NetworkPlayerDataUpdateCoordinator, YamahaNP560ConfigEntry
-from .entity import NetworkPlayerEntity, PowerRequiredMixin
+from .entity import NetworkPlayerEntity, PowerRequiredMixin, remote_device_info
 
 PARALLEL_UPDATES = 1
 
@@ -34,6 +34,7 @@ async def async_setup_entry(
             TunerSearchDownButton(coordinator),
             TunerSearchUpButton(coordinator),
             *(PlayerControlButton(coordinator, *spec) for spec in _PLAYER_BUTTONS),
+            *(RemoteKeyButton(coordinator, key) for key in REMOTE_KEYS),
         ]
     )
 
@@ -192,3 +193,22 @@ class PlayerControlButton(PowerRequiredMixin, NetworkPlayerEntity, ButtonEntity)
             await self._send()  # the coordinator commands refresh themselves
             return
         await self.coordinator.async_command(self._send(), refresh="play", delay=1.0)
+
+
+class RemoteKeyButton(NetworkPlayerEntity, ButtonEntity):
+    """One key of the player's remote control (grouped in the "Remote control" device)."""
+
+    _attr_translation_key = "remote_key"
+
+    def __init__(
+        self, coordinator: NetworkPlayerDataUpdateCoordinator, key: str
+    ) -> None:
+        super().__init__(coordinator, f"remote_key_{key}")
+        self._attr_device_info = remote_device_info(coordinator)
+        self._attr_translation_placeholders = {"key": remote_label(key)}
+        self._code = remote_code(key) or ""
+
+    async def async_press(self) -> None:
+        await self.coordinator.async_command(
+            self.api.send_remote_signal(self._code), refresh="basic"
+        )

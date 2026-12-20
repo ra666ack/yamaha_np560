@@ -161,6 +161,9 @@
       },
       "player_forward": {
         "name": "Fast Forward"
+      },
+      "remote_key": {
+        "name": "{key}"
       }
     },
     "time": {
@@ -317,6 +320,9 @@
     },
     "power_on_to_browse": {
       "message": "Turn the player on to browse"
+    },
+    "unknown_remote_key": {
+      "message": "Unknown remote control key: {key}"
     }
   }
 }

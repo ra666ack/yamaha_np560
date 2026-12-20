@@ -48,6 +48,20 @@ class NetworkPlayerEntity(CoordinatorEntity[NetworkPlayerDataUpdateCoordinator])
         return self.coordinator.data.get(key, default)
 
 
+def remote_device_info(coordinator: NetworkPlayerDataUpdateCoordinator) -> DeviceInfo:
+    """The "Remote control" device: groups the remote entity and its key buttons."""
+    entry = coordinator.config_entry
+    main = entry.unique_id or entry.entry_id
+    name = coordinator.data.get("network_name") or "Yamaha NP560"
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"{main}_remote")},
+        name=f"{name} Remote control",
+        manufacturer=coordinator.data.get("manufacturer") or "Yamaha Corporation",
+        model="Remote control ZG70420",
+        via_device=(DOMAIN, main),
+    )
+
+
 class _HasCoordinator(Protocol):
     coordinator: NetworkPlayerDataUpdateCoordinator
 
