@@ -1,8 +1,8 @@
 rules:
   # ---------------------------------------------------------------- Bronze
   action-setup:
-    status: exempt
-    comment: The integration registers no service actions; everything is done through entities.
+    status: done
+    comment: The entity service action send_remote_keys is registered when the media player platform is set up.
   appropriate-polling:
     status: done
     comment: 3 s while playing, 5 s when on, 30 s in standby. Rarely changing values (sound, settings, alarm, presets) are read every 60 s.
@@ -20,8 +20,8 @@ rules:
     status: done
     comment: The only requirement is ftfy (public, open source). Pillow is provided by Home Assistant.
   docs-actions:
-    status: exempt
-    comment: No service actions.
+    status: done
+    comment: The action send_remote_keys is described in the README.
   docs-high-level-description:
     status: done
   docs-installation-instructions:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.14 - 2026-12-20
+
+### Changed
+- Remote control keys renamed: **Standby** is now **Power** (`power`) and **Eject** is now **Open/Close** (`open_close`).
+- The remote keys are now only buttons in the **Remote control** device, plus the new action `yamaha_np560.send_remote_keys` (target: the media player; `keys`, `repeat`, `delay`). The **Remote control** entity of 1.0.13 is removed: as a remote entity it always showed on/off controls, which suggested that it switches the player. The entities of 1.0.13 that no longer exist (the remote entity and the buttons with old key names, such as `input_cd`) are removed automatically.
+
 ## 1.0.13 - 2026-12-20
 
 ### Added

@@ -213,5 +213,10 @@
         "default": "mdi:network"
       }
     }
+  },
+  "services": {
+    "send_remote_keys": {
+      "service": "mdi:remote"
+    }
   }
 }

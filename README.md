@@ -72,12 +72,11 @@ confirms it. The firmware status is read once at start-up.
 | Time | Alarm time |
 | Button | Play, pause, stop, previous, next, rewind, fast forward, tuner search up/down, clock update, CD tray, volume +/-, and one button for each of the 43 remote control keys |
 | Sensor | Artist, song, play time, tuner frequency/station/station info/tuned, DAB id, quality, bitrate, category, audio mode, channel, ensemble |
-| Remote | The keys of the player's own remote control (ZG70420), sent over the network (`remote.send_command`) |
 | Binary sensor | Firmware update available (diagnostic) |
 
 All entities are enabled by default. Entities you do not need can be disabled in the entity settings.
 
-There are no integration-specific service actions, triggers or conditions: everything is an entity. The remote entity uses Home Assistant's standard `remote.send_command` action.
+There are no triggers or conditions. Everything is an entity, except the action `yamaha_np560.send_remote_keys` (see *Remote control keys*).
 
 ## Examples
 
@@ -112,32 +111,32 @@ player is switched on.
 
 ## Remote control keys
 
-The keys are grouped in their own device, **Remote control**, which hangs below the player in
-*Devices & services*. It holds the **Remote control** entity and one button for each of the 43
-keys, so the keys can be pressed from a dashboard.
+The keys of the player's own remote control (ZG70420) are sent over the network, as if you
+pressed them on the remote. This reaches functions that have no other control, for example
+Memory, Option, Home, Return, the cursor keys, Display and Timer.
 
-The **Remote control** entity sends the keys of the player's own remote control (ZG70420) over
-the network, as if you pressed them on the remote. This reaches functions that have no other
-control, for example Memory, Option, Home, Return, the cursor keys, Display and Timer. Use
-`remote.send_command`; several keys can be sent in one call, and `num_repeats` and
-`delay_secs` work as usual.
+* The keys are grouped in their own device, **Remote control**, which hangs below the player in
+  *Devices & services*. It has one button for each of the 43 keys, so the keys can be pressed
+  from a dashboard. There is no on/off state: the buttons only send keys.
+* For automations, the action `yamaha_np560.send_remote_keys` sends several keys in a row to a
+  player (`repeat` sends the whole list several times, `delay` is the pause between keys).
 
 ```yaml
-action: remote.send_command
-target: {entity_id: remote.living_room_remote_control}
+action: yamaha_np560.send_remote_keys
+target: {entity_id: media_player.living_room}
 data:
-  command: [home, down, down, enter]
-  delay_secs: 0.5
+  keys: [home, down, down, enter]
+  delay: 0.5
 ```
 
 Key names (case does not matter; spaces and hyphens count as underscores): `0` to `9`, `aux`,
-`cd`, `digital`, `dimmer`, `display`, `down`, `eject`, `enter`, `home`, `left` (also
-`previous`), `memory`, `mute`, `net`, `now_playing`, `option`, `play_pause`, `preset_down`,
-`preset_up`, `radio`, `repeat`, `return`, `right` (also `next`), `shuffle`, `sleep`, `standby`,
-`stop`, `timer`, `tuning_down`, `tuning_up`, `up`, `usb`, `volume_down`, `volume_up`. The input
-keys also work with the prefix `input_` (for example `input_cd`). An unknown name is rejected and nothing is
-sent. The codes are listed in [docs/ir-codes-ZG70420.md](docs/ir-codes-ZG70420.md). The
-player does not report what a key did, so the state is read back afterwards.
+`cd`, `digital`, `dimmer`, `display`, `down`, `enter`, `home`, `left` (previous), `memory`,
+`mute`, `net`, `now_playing`, `open_close`, `option`, `play_pause`, `power`, `preset_down`,
+`preset_up`, `radio`, `repeat`, `return`, `right` (next), `shuffle`, `sleep`, `stop`, `timer`,
+`tuning_down`, `tuning_up`, `up`, `usb`, `volume_down`, `volume_up`. An unknown name is rejected
+and nothing is sent. The codes are listed in
+[docs/ir-codes-ZG70420.md](docs/ir-codes-ZG70420.md). The player does not report what a key did,
+so the state is read back afterwards.
 
 ## Use cases
 

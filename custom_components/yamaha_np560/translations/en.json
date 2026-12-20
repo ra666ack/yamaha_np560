@@ -320,9 +320,26 @@
     },
     "power_on_to_browse": {
       "message": "Turn the player on to browse"
-    },
-    "unknown_remote_key": {
-      "message": "Unknown remote control key: {key}"
+    }
+  },
+  "services": {
+    "send_remote_keys": {
+      "name": "Send remote control keys",
+      "description": "Sends keys of the player's own remote control (ZG70420) to the player, one after the other.",
+      "fields": {
+        "keys": {
+          "name": "Keys",
+          "description": "The keys to send, in order."
+        },
+        "repeat": {
+          "name": "Repeat",
+          "description": "How often the whole list is sent."
+        },
+        "delay": {
+          "name": "Delay",
+          "description": "Pause between two keys, in seconds."
+        }
+      }
     }
   }
 }

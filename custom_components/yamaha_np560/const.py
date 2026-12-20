@@ -43,7 +43,6 @@ REMOTE_KEYS: dict[str, int] = {
     "dimmer": 0xBA,
     "display": 0x0A,
     "down": 0x8F,
-    "eject": 0x00,
     "enter": 0xC1,
     "home": 0x37,
     "left": 0x04,
@@ -51,8 +50,10 @@ REMOTE_KEYS: dict[str, int] = {
     "mute": 0x9C,
     "net": 0x2A,
     "now_playing": 0xB8,
+    "open_close": 0x00,
     "option": 0x2B,
     "play_pause": 0x02,
+    "power": 0x0F,
     "preset_down": 0x1C,
     "preset_up": 0x1B,
     "radio": 0x4B,
@@ -61,7 +62,6 @@ REMOTE_KEYS: dict[str, int] = {
     "right": 0x03,
     "shuffle": 0x07,
     "sleep": 0x4F,
-    "standby": 0x0F,
     "stop": 0x01,
     "timer": 0xA0,
     "tuning_down": 0xA9,
@@ -71,27 +71,15 @@ REMOTE_KEYS: dict[str, int] = {
     "volume_down": 0x1F,
     "volume_up": 0x1E,
 }
-# Other names for the same keys ("left" and "right" are the previous/next keys).
-REMOTE_KEY_ALIASES: dict[str, str] = {
-    "previous": "left",
-    "next": "right",
-    "input_aux": "aux",
-    "input_cd": "cd",
-    "input_digital": "digital",
-    "input_net": "net",
-    "input_radio": "radio",
-    "input_usb": "usb",
-}
 
 
 def remote_code(key: str) -> str | None:
-    """Return the 8-digit remote signal code of a key name, or None if unknown.
+    """Return the 8-digit remote signal code of a key, or None if the key is unknown.
 
     The code is the NEC frame as four bytes: address, inverted address, command,
     inverted command.
     """
-    name = key.strip().lower().replace(" ", "_").replace("-", "_")
-    command = REMOTE_KEYS.get(REMOTE_KEY_ALIASES.get(name, name))
+    command = REMOTE_KEYS.get(key)
     if command is None:
         return None
     address = REMOTE_ADDRESS
@@ -102,6 +90,7 @@ _REMOTE_LABEL_OVERRIDES = {
     "aux": "AUX",
     "cd": "CD",
     "usb": "USB",
+    "open_close": "Open/Close",
     "play_pause": "Play/Pause",
     "left": "Left (Previous)",
     "right": "Right (Next)",

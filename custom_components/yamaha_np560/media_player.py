@@ -7,6 +7,7 @@ import logging
 from datetime import datetime
 from typing import Any
 
+import voluptuous as vol
 from homeassistant.components.media_player import MediaPlayerEntity
 from homeassistant.components.media_player.browse_media import BrowseMedia
 from homeassistant.components.media_player.const import (
@@ -19,6 +20,8 @@ from homeassistant.components.media_player.const import (
 from homeassistant.components.media_player.errors import BrowseError
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 try:  # newer Home Assistant
@@ -33,13 +36,29 @@ except ImportError:  # older Home Assistant keeps it in the package itself
 from .api import source_kind, source_tag
 from .artwork import DEFAULT_KEY, default_image, make_square
 from .browse import NetworkPlayerBrowser
-from .const import DOMAIN, PLAYBACK_NEXT, PLAYBACK_PREVIOUS
+from .const import (
+    DOMAIN,
+    PLAYBACK_NEXT,
+    PLAYBACK_PREVIOUS,
+    REMOTE_KEYS,
+    remote_code,
+)
 from .coordinator import NetworkPlayerDataUpdateCoordinator, YamahaNP560ConfigEntry
 from .entity import NetworkPlayerEntity
 
 _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 1
+
+SERVICE_SEND_REMOTE_KEYS = "send_remote_keys"
+
+
+def _remote_key(value: Any) -> str:
+    """Validate a remote control key name (case, spaces and hyphens do not matter)."""
+    name = str(value).strip().lower().replace(" ", "_").replace("-", "_")
+    if name not in REMOTE_KEYS:
+        raise vol.Invalid(f"Unknown remote control key: {value}")
+    return name
 
 _BASE = (
     Feature.TURN_ON
@@ -84,6 +103,20 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     async_add_entities([NetworkPlayerMediaPlayer(entry.runtime_data)])
+
+    entity_platform.async_get_current_platform().async_register_entity_service(
+        SERVICE_SEND_REMOTE_KEYS,
+        {
+            vol.Required("keys"): vol.All(cv.ensure_list, [_remote_key]),
+            vol.Optional("repeat", default=1): vol.All(
+                vol.Coerce(int), vol.Range(min=1, max=20)
+            ),
+            vol.Optional("delay", default=0.4): vol.All(
+                vol.Coerce(float), vol.Range(min=0, max=10)
+            ),
+        },
+        "async_send_remote_keys",
+    )
 
 
 class NetworkPlayerMediaPlayer(NetworkPlayerEntity, MediaPlayerEntity):
@@ -277,6 +310,19 @@ class NetworkPlayerMediaPlayer(NetworkPlayerEntity, MediaPlayerEntity):
         await self.coordinator.async_command(
             self.api.set_power(True), refresh="basic", delay=3.0, power="on"
         )
+
+    async def async_send_remote_keys(
+        self, keys: list[str], repeat: int, delay: float
+    ) -> None:
+        """Send keys of the player's own remote control, ``repeat`` times."""
+        for index, key in enumerate(keys * repeat):
+            if index:
+                await asyncio.sleep(delay)
+            await self.coordinator.async_command(
+                self.api.send_remote_signal(remote_code(key) or "")
+            )
+        # A key can change anything (volume, input, display): read the state back.
+        await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self) -> None:
         await self.coordinator.async_command(

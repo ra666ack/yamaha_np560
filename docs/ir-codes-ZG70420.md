@@ -31,7 +31,6 @@ The codes were measured on one remote control and one player only.
 | Dimmer | `0xBA` | `0x45BA8778` |
 | Display | `0x0A` | `0xF50A8778` |
 | Down | `0x8F` | `0x708F8778` |
-| Eject | `0x00` | `0xFF008778` |
 | Enter | `0xC1` | `0x3EC18778` |
 | Home | `0x37` | `0xC8378778` |
 | Input AUX | `0xDF` | `0x20DF8778` |
@@ -44,8 +43,10 @@ The codes were measured on one remote control and one player only.
 | Memory | `0xB2` | `0x4DB28778` |
 | Mute | `0x9C` | `0x639C8778` |
 | Now Playing | `0xB8` | `0x47B88778` |
+| Open/Close (CD tray) | `0x00` | `0xFF008778` |
 | Option | `0x2B` | `0xD42B8778` |
 | Play/Pause | `0x02` | `0xFD028778` |
+| Power | `0x0F` | `0xF00F8778` |
 | Preset + | `0x1B` | `0xE41B8778` |
 | Preset − | `0x1C` | `0xE31C8778` |
 | Repeat | `0x0C` | `0xF30C8778` |
@@ -53,7 +54,6 @@ The codes were measured on one remote control and one player only.
 | Right (Next) | `0x03` | `0xFC038778` |
 | Shuffle | `0x07` | `0xF8078778` |
 | Sleep | `0x4F` | `0xB04F8778` |
-| Standby | `0x0F` | `0xF00F8778` |
 | Stop | `0x01` | `0xFE018778` |
 | Timer | `0xA0` | `0x5FA08778` |
 | Tuning + | `0xAA` | `0x55AA8778` |
@@ -76,7 +76,7 @@ The integration's **Remote control** entity does this. The request is a POST to
 ```
 
 The code is the NEC frame as four bytes: address, inverted address, command, inverted command
-(`78 87 00 FF` for Eject). The player answers `RC="0"` when it accepts the code.
+(`78 87 00 FF` for Open/Close). The player answers `RC="0"` when it accepts the code.
 
 ## Reading the codes yourself
 
