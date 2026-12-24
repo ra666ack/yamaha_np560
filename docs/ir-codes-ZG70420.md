@@ -7,8 +7,13 @@ IRremote 4.x.
 
 * **Protocol:** NEC (standard 8-bit address and 8-bit command)
 * **Address:** `0x78` for every key
-* **Raw data:** 32 bits, LSB first. Layout `~command, command, ~address, address`,
-  so the raw value of a key is always `0x(~cmd)(cmd)8778`.
+* **Transmission order:** the remote sends four bytes, each with its lowest bit first:
+  address, ~address, command, ~command (the address `0x78` is sent first).
+  `~` means *inverted* (bitwise NOT): every bit is flipped, so `0x78` becomes `0x87` and
+  `0x00` becomes `0xFF` (the two always add up to `0xFF`). NEC sends each byte together with
+  its inverse so the receiver can detect transmission errors.
+* **Raw data:** the 32-bit number shown by IRremote. The byte sent first ends up on the right,
+  so the raw value of a key is always `0x(~cmd)(cmd)8778`, the transmission order reversed.
 
 All 43 keys were captured one by one. Each raw value was checked against its
 address and command (inverted bytes match), and no command appears twice.
@@ -75,7 +80,7 @@ The integration's **Remote control** entity does this. The request is a POST to
 <YAMAHA_AV cmd="PUT"><System><Misc><Remote_Signal><Receive><Code>788700FF</Code></Receive></Remote_Signal></Misc></System></YAMAHA_AV>
 ```
 
-The code is the NEC frame as four bytes: address, inverted address, command, inverted command
+The code is written in transmission order: address, inverted address, command, inverted command
 (`78 87 00 FF` for Open/Close). The player answers `RC="0"` when it accepts the code.
 
 ## Reading the codes yourself

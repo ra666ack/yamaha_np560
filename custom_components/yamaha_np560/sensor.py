@@ -25,6 +25,8 @@ DIAGNOSTIC_KEYS = (
     "dns_server_1",
     "dns_server_2",
     "mac_address",
+    "udn",
+    "upc",
 )
 
 

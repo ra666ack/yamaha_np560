@@ -194,6 +194,12 @@
       "network_name": {
         "default": "mdi:tag-text"
       },
+      "udn": {
+        "default": "mdi:identifier"
+      },
+      "upc": {
+        "default": "mdi:barcode-scan"
+      },
       "ip_address": {
         "default": "mdi:ip-network"
       },

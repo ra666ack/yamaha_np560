@@ -234,6 +234,12 @@
       "network_name": {
         "name": "Network Name"
       },
+      "udn": {
+        "name": "UDN"
+      },
+      "upc": {
+        "name": "UPC"
+      },
       "ip_address": {
         "name": "IP Address"
       },

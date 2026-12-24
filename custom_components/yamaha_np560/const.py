@@ -21,7 +21,7 @@ TUNER_CONTROL_TAG = "Tuner"  # element used for tuner preset PUT commands
 PLAYBACK_NEXT = "next"  # Yamaha's spec may expect "Skip Fwd"
 PLAYBACK_PREVIOUS = "prev"  # Yamaha's spec may expect "Skip Rev"
 
-MAX_PRESETS = 40  # tuner presets per band
+MAX_PRESETS = 30  # tuner presets per band
 
 # Remote control keys of the Yamaha remote ZG70420 (NEC protocol, one address for
 # every key). The player accepts them as a "remote signal" over HTTP.

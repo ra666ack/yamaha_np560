@@ -247,7 +247,7 @@ async def test_preset_stepping(hass: HomeAssistant, integration, device) -> None
     assert await step("-", 1) == 2  # unknown preset: start
     assert await step(None, -1) == 9
     coordinator.data["tuner_presets"] = {}
-    assert await step("1", 1) == 2  # no list: counts through all 40 slots
+    assert await step("1", 1) == 2  # no list: counts through all 30 slots
 
 
 async def test_tuner_scan_requires_band(hass: HomeAssistant, integration, device) -> None:

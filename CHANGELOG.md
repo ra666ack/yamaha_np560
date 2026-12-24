@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.16 - 2026-12-24
+
+### Added
+- Diagnostic sensors **UDN** and **UPC** (read from the player's UPnP description), next to the other device information.
+
+### Changed
+- `docs/ir-codes-ZG70420.md`: explains that `~` means the inverted byte (for example `0x78` and `0x87`).
+
+## 1.0.15 - 2026-12-20
+
+### Changed
+- The maximum number of tuner presets per band is now 30 (it was 40), as on the player. Preset up/down counts through 30 slots when the player lists none.
+- `docs/ir-codes-ZG70420.md`: the description of the code layout now states the transmission order (address first) and how IRremote shows it.
+
 ## 1.0.14 - 2026-12-20
 
 ### Changed
