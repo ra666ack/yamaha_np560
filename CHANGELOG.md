@@ -3,7 +3,7 @@
 ## 1.0.16 - 2026-12-24
 
 ### Added
-- Diagnostic sensors **UDN** and **UPC** (read from the player's UPnP description), next to the other device information.
+- Diagnostic sensors **UDN** and **UPC** (read from the player's UPnP description; the UDN is shown without the `uuid:` prefix), next to the other device information.
 
 ### Changed
 - `docs/ir-codes-ZG70420.md`: explains that `~` means the inverted byte (for example `0x78` and `0x87`).

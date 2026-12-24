@@ -683,7 +683,7 @@ async def test_diagnostic_sensors(hass: HomeAssistant, integration, device) -> N
         "dns_server_2": "8.8.8.8",
         "mac_address": "AA:BB:CC:DD:EE:FF",
         "network_name": "Living Room",
-        "udn": "uuid:1234",
+        "udn": "1234",
         "upc": "0001",
     }
     registry = er.async_get(hass)

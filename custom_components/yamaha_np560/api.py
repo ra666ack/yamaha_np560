@@ -202,10 +202,11 @@ class NetworkPlayerApiClient:
         device = root.find(".//{*}device")
         if device is None:
             return {}
+        udn = device.findtext("{*}UDN")
         return {
             "network_name": device.findtext("{*}friendlyName"),
             "manufacturer": device.findtext("{*}manufacturer"),
-            "udn": device.findtext("{*}UDN"),
+            "udn": udn.strip().removeprefix("uuid:") if udn else None,
             "upc": device.findtext("{*}UPC"),
         }
 
