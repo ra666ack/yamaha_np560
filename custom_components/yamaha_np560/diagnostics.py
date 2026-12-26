@@ -25,6 +25,7 @@ TO_REDACT = {
     "dns_server_2",
     "udn",
     "upc",
+    "mac_filter_addresses",
 }
 
 

@@ -21,6 +21,7 @@ from homeassistant.components.switch import (
     SERVICE_TURN_OFF,
     SERVICE_TURN_ON,
 )
+from homeassistant.components.text import DOMAIN as TEXT, SERVICE_SET_VALUE as TEXT_SET
 from homeassistant.components.time import DOMAIN as TIME, SERVICE_SET_VALUE as TIME_SET
 from homeassistant.const import ATTR_ENTITY_ID, ATTR_TIME, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, State
@@ -523,6 +524,8 @@ async def test_diagnostics(hass: HomeAssistant, integration, hass_client) -> Non
     assert result["entry"]["data"]["host"] == "**REDACTED**"
     assert result["data"]["serial_number"] == "**REDACTED**"
     assert result["data"]["mac_address"] == "**REDACTED**"
+    assert result["data"]["mac_filter_addresses"] == "**REDACTED**"
+    assert result["data"]["network_name"] == "Living Room"  # not sensitive, not redacted
     assert result["data"]["model_name"] == "CRX-N560D"
     assert result["last_update_success"] is True
 
@@ -685,6 +688,10 @@ async def test_diagnostic_sensors(hass: HomeAssistant, integration, device) -> N
         "network_name": "Living Room",
         "udn": "1234",
         "upc": "0001",
+        "dhcp": "Off",
+        "destination": "BG",
+        "mac_filter_mode": "Off",
+        "mac_filter_addresses": "AA:BB:CC:DD:EE:FF",
     }
     registry = er.async_get(hass)
     for key, value in expected.items():
@@ -693,3 +700,18 @@ async def test_diagnostic_sensors(hass: HomeAssistant, integration, device) -> N
         assert registry.async_get(entity_id).entity_category == "diagnostic"
     for key in ("model_name", "firmware_version", "serial_number"):
         assert registry.async_get_entity_id("sensor", "yamaha_np560", f"{integration.entry_id}_{key}")
+
+
+# ----------------------------------------------------------------- text
+
+
+async def test_network_name_text(hass: HomeAssistant, integration, device) -> None:
+    entity = "text.living_room_network_name"
+    state = hass.states.get(entity)
+    assert state.state == "Living Room"
+    assert er.async_get(hass).async_get(entity).entity_category == "config"
+    await act(hass, TEXT, TEXT_SET, entity, **{ATTR_VALUE: "Yamaha SZ"})
+    assert put_keys(device)[-1] == ("System", "Misc", "Network", "Network_Name")
+    assert dict(device.puts)[("System", "Misc", "Network", "Network_Name")] == "Yamaha SZ"
+    # Optimistic: the new value shows immediately, without waiting on a refresh.
+    assert hass.states.get(entity).state == "Yamaha SZ"

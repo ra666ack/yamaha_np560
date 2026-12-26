@@ -217,6 +217,23 @@
       },
       "mac_address": {
         "default": "mdi:network"
+      },
+      "dhcp": {
+        "default": "mdi:ip-network"
+      },
+      "destination": {
+        "default": "mdi:earth"
+      },
+      "mac_filter_mode": {
+        "default": "mdi:shield-lock"
+      },
+      "mac_filter_addresses": {
+        "default": "mdi:format-list-bulleted"
+      }
+    },
+    "text": {
+      "network_name": {
+        "default": "mdi:rename-box"
       }
     }
   },

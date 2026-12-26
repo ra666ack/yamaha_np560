@@ -160,6 +160,12 @@ class NetworkPlayerApiClient:
         info.update(await self._async_get_presentation_info())
         info.update(await self._async_get_system_config())
         info.update(await self._async_get_network_info())
+        with contextlib.suppress(NetworkPlayerApiError):
+            info.update(await self._async_get_network_name())
+        with contextlib.suppress(NetworkPlayerApiError):
+            info.update(await self._async_get_mac_filter())
+        with contextlib.suppress(NetworkPlayerApiError):
+            info.update(await self._async_get_destination())
         if "TUNER" in info.get("input_names", {}):
             with contextlib.suppress(NetworkPlayerApiError):
                 info.update(await self._async_get_tuner_config())
@@ -290,7 +296,52 @@ class NetworkPlayerApiClient:
             result["mac_address"] = ":".join(
                 mac[i : i + 2] for i in range(0, len(mac), 2)
             )
+        with contextlib.suppress(NetworkPlayerApiError):
+            ip_root = await self._request(
+                "GET", _build(("System", "Misc", "Network", "IP"), "GetParam")
+            )
+            ip_node = ip_root.find(".//IP")
+            dhcp = (ip_node.findtext("DHCP") or "").strip() if ip_node is not None else ""
+            if dhcp:
+                result["dhcp"] = dhcp
         return result
+
+    async def _async_get_network_name(self) -> dict[str, Any]:
+        """The network name shown in the Yamaha app and set by "Rename" on the Web Control page."""
+        name = await self._get_text("System", "Misc", "Network", "Network_Name")
+        return {"network_name": name} if name else {}
+
+    async def _async_get_mac_filter(self) -> dict[str, Any]:
+        """Status of the MAC address filter (read-only: configured by the Yamaha app)."""
+        root = await self._request(
+            "GET",
+            _build(("System", "Misc", "Network", "MAC_Address_Filter"), "GetParam"),
+        )
+        node = root.find(".//MAC_Address_Filter")
+        if node is None:
+            return {}
+        mode = (node.findtext("Mode") or "").strip()
+        addresses = []
+        for raw in (child.text or "" for child in node.findall("Address/*")):
+            raw = raw.strip()
+            if raw and set(raw) != {"0"}:
+                addresses.append(":".join(raw[i : i + 2] for i in range(0, len(raw), 2)))
+        return {
+            "mac_filter_mode": mode or None,
+            "mac_filter_addresses": ", ".join(addresses),
+        }
+
+    async def _async_get_destination(self) -> dict[str, Any]:
+        """The market/region code the player was set up for (System/Service/Info)."""
+        root = await self._request(
+            "GET", _build(("System", "Service", "Info"), "GetParam")
+        )
+        destination = _txt(root, ".//Destination")
+        return {"destination": destination} if destination else {}
+
+    async def set_network_name(self, name: str) -> None:
+        """Rename the player (1-15 characters, as on the Web Control "Rename" page)."""
+        await self._put(("System", "Misc", "Network", "Network_Name"), name)
 
     async def async_get_basic_status(self) -> dict[str, Any]:
         """Power, sleep, mute, input and volume."""

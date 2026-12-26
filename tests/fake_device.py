@@ -26,6 +26,17 @@ NETWORK_INFO = """<Info><IP_Address>192.168.1.50</IP_Address><Subnet_Mask>255.25
 <Default_Gateway>192.168.1.1</Default_Gateway><DNS_Server_1>1.1.1.1</DNS_Server_1>
 <DNS_Server_2>8.8.8.8</DNS_Server_2><MAC_Address>AABBCCDDEEFF</MAC_Address></Info>"""
 
+NETWORK_IP = """<IP><DHCP>Off</DHCP><IP_Address>192.168.1.50</IP_Address>
+<Subnet_Mask>255.255.255.0</Subnet_Mask><Default_Gateway>192.168.1.1</Default_Gateway>
+<DNS_Server_1>1.1.1.1</DNS_Server_1><DNS_Server_2>8.8.8.8</DNS_Server_2></IP>"""
+
+MAC_ADDRESS_FILTER = """<MAC_Address_Filter><Mode>Off</Mode><Address>
+<Number_1>000000000000</Number_1><Number_2>AABBCCDDEEFF</Number_2>
+<Number_3>000000000000</Number_3><Number_4>000000000000</Number_4>
+<Number_5>000000000000</Number_5></Address></MAC_Address_Filter>"""
+
+SERVICE_INFO = """<Info><Destination>BG</Destination></Info>"""
+
 FM_PLAY = """<Play_Info><Feature_Availability>Ready</Feature_Availability><Band>FM</Band>
 <FM><Preset><Preset_Sel>3</Preset_Sel></Preset><Tuning><Freq>9850</Freq></Tuning>
 <Signal_Info><Tuned>Assert</Tuned></Signal_Info>
@@ -93,6 +104,7 @@ class FakeDevice:
             "fm_freq": 9850,
             "preset": 3,
             "play": PLAYER_PLAY,
+            "network_name": "Living Room",
         }
         self.puts: list[tuple[tuple[str, ...], str]] = []
         self.fail = False  # every request -> HTTP 500
@@ -173,6 +185,8 @@ class FakeDevice:
             s["saving"] = text
         elif key == ("System", "Power_Control", "Auto_Power_Standby"):
             s["auto_off"] = text
+        elif key == ("System", "Misc", "Network", "Network_Name"):
+            s["network_name"] = text
         if key in self.rc_paths:
             return 200, f'<YAMAHA_AV RC="{self.rc_paths[key]}"></YAMAHA_AV>'
         return 200, '<YAMAHA_AV RC="0"></YAMAHA_AV>'
@@ -192,6 +206,7 @@ class FakeDevice:
             ("System", "Misc", "Timer", "Mode"): s["timer_mode"],
             ("Tuner", "Play_Control", "Band"): s["band"],
             ("Tuner", "Play_Control", "Preset", s["band"], "Preset_Sel"): s["preset"],
+            ("System", "Misc", "Network", "Network_Name"): s["network_name"],
         }
         if key in simple:
             if simple[key] is None:  # unsupported setting
@@ -203,6 +218,12 @@ class FakeDevice:
             return None if self.no_tuner_config else self._wrap(key[:1], TUNER_CONFIG)
         if key == ("System", "Misc", "Network", "Info"):
             return self._wrap(key[:-1], NETWORK_INFO)
+        if key == ("System", "Misc", "Network", "IP"):
+            return self._wrap(key[:-1], NETWORK_IP)
+        if key == ("System", "Misc", "Network", "MAC_Address_Filter"):
+            return self._wrap(key[:-1], MAC_ADDRESS_FILTER)
+        if key == ("System", "Service", "Info"):
+            return self._wrap(key[:-1], SERVICE_INFO)
         if key == ("System", "Basic_Status"):
             return (
                 f"<System><Basic_Status><Power_Control><Power>{s['power']}</Power>"

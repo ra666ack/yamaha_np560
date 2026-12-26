@@ -257,6 +257,23 @@
       },
       "mac_address": {
         "name": "MAC Address"
+      },
+      "dhcp": {
+        "name": "DHCP"
+      },
+      "destination": {
+        "name": "Destination"
+      },
+      "mac_filter_mode": {
+        "name": "MAC Filter Mode"
+      },
+      "mac_filter_addresses": {
+        "name": "MAC Filter Addresses"
+      }
+    },
+    "text": {
+      "network_name": {
+        "name": "Network Name"
       }
     }
   },

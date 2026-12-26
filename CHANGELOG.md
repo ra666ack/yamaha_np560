@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.17 - 2026-12-26
+
+### Added
+- **Network Name** text field (Rename): sets the player's network name over the network — the same setting as "Rename" on the player's own Web Control page (`http://<player-ip>/`), and the name shown in the Yamaha app. Applying a new name takes the player's web server about 30 seconds; the new value is shown right away but is not read back from the device.
+- Diagnostic sensors **DHCP**, **Destination** (the market/region the player was set up for) and **MAC Filter Mode** / **MAC Filter Addresses** (status of the player's MAC address filter, configured by the official Network Player app; read-only here).
+- The **Network Name** diagnostic sensor and the device name are now also read from the player's own network API (`System/Misc/Network/Network_Name`), not only from its UPnP description, so they stay correct if the UPnP value is stale or the description is unreachable.
+
+### Investigated
+- "Use Accessory" (the 5V DC Out socket, Option → System Config on the player) has no network API: after testing several hundred path/parameter combinations and reviewing the player's own Web Control Center source code, no command for it was found anywhere in the network API. It can only be set from the player's own remote control or front panel.
+
 ## 1.0.16 - 2026-12-24
 
 ### Added

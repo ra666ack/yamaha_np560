@@ -39,6 +39,10 @@ async def test_static_info(client, device) -> None:
     assert "bad" not in info["ranges"]
     assert info["ranges"]["dimmer"]["max"] == 3
     assert info["mac_address"] == "AA:BB:CC:DD:EE:FF"
+    assert info["dhcp"] == "Off"
+    assert info["destination"] == "BG"
+    assert info["mac_filter_mode"] == "Off"
+    assert info["mac_filter_addresses"] == "AA:BB:CC:DD:EE:FF"
     assert info["tuner_config"]["rds"] is True
     assert info["tuner_config"]["fm_range"] == {"min": 87.5, "max": 108.0, "step": 0.05, "unit": "MHz"}
     assert info["firmware_update_available"] is False
@@ -48,10 +52,46 @@ async def test_static_info_without_optional_parts(client, device) -> None:
     device.no_desc = True
     device.no_tuner_config = True
     device.fail_paths.add(("System", "Misc", "Update", "Yamaha_Network_Site", "Status"))
+    device.fail_paths.add(("System", "Misc", "Network", "MAC_Address_Filter"))
+    device.fail_paths.add(("System", "Service", "Info"))
     info = await client.async_get_static_info()
-    assert "network_name" not in info
+    # Still resilient: the UPnP description failed, but the XML Network_Name didn't.
+    assert info["network_name"] == "Living Room"
     assert "tuner_config" not in info
     assert "firmware_update" not in info
+    assert "mac_filter_mode" not in info
+    assert "destination" not in info
+
+
+async def test_network_name_empty_keeps_upnp_value(client, device) -> None:
+    device.state["network_name"] = ""
+    info = await client.async_get_static_info()
+    assert info["network_name"] == "Living Room"  # from the UPnP description, not overwritten
+
+
+async def test_network_name_xml_overrides_upnp(client, device) -> None:
+    # If the player was renamed (via our Text entity or the device's own Web
+    # Control page) after the UPnP description was last cached, the live XML
+    # value wins: it is the one that "Rename" actually changes.
+    device.state["network_name"] = "Yamaha SZ"
+    info = await client.async_get_static_info()
+    assert info["network_name"] == "Yamaha SZ"
+
+
+async def test_mac_filter_no_configured_addresses(client, device, monkeypatch) -> None:
+    async def all_zero(cmd, body):
+        return ET.fromstring(
+            '<YAMAHA_AV RC="0"><System><Misc><Network><MAC_Address_Filter>'
+            "<Mode>On</Mode><Address><Number_1>000000000000</Number_1>"
+            "<Number_2>000000000000</Number_2></Address>"
+            "</MAC_Address_Filter></Network></Misc></System></YAMAHA_AV>"
+        )
+
+    monkeypatch.setattr(client, "_request", all_zero)
+    assert await client._async_get_mac_filter() == {
+        "mac_filter_mode": "On",
+        "mac_filter_addresses": "",
+    }
 
 
 async def test_firmware_update_states(client, device) -> None:
@@ -160,7 +200,10 @@ async def test_setters(client, device) -> None:
     await client.set_playback("CD", "next")
     await client.set_shuffle()
     await client.set_repeat()
+    await client.set_network_name("Living Room")
     sent = dict(device.puts)
+    assert sent[("System", "Misc", "Network", "Network_Name")] == "Living Room"
+    assert device.state["network_name"] == "Living Room"
     assert sent[("System", "Misc", "Clock", "Param")] == "2026:01:02:03:04:05"
     assert sent[("System", "Power_Control", "Saving")] == "Auto"
     assert sent[("Player", "Play_Control", "Playback")] == "Next"
